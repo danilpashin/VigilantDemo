@@ -153,12 +153,8 @@ func (r *Repository) GetCard(ctx context.Context, id string) (*models.Card, erro
 
 func (r *Repository) UpdateCard(ctx context.Context, id string, card *models.Card) error {
 	result := r.db.WithContext(ctx).Model(&models.Card{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"customer_id": card.CustomerID,
-		"token":       card.Token,
-		"last4":       card.Last4,
-		"status":      card.Status,
-		"expires_at":  card.ExpiresAt,
-		"updated_at":  gorm.Expr("now()"),
+		"status":     card.Status,
+		"updated_at": gorm.Expr("now()"),
 	})
 	if result.Error != nil {
 		return result.Error

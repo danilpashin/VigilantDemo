@@ -85,23 +85,14 @@ func (h *CardHandler) UpdateCard(c *gin.Context) {
 		respondWithError(c, http.StatusBadRequest, "invalid card id")
 		return
 	}
-	var request domain.CardDTO
+	var request domain.CardUpdateRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		respondWithError(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
-	if request.CustomerID == "" {
-		respondWithError(c, http.StatusBadRequest, "no customer id")
-		return
-	}
-	if _, err := uuid.Parse(request.CustomerID); err != nil {
-		respondWithError(c, http.StatusBadRequest, "invalid customer id")
-		return
-	}
 	card := &models.Card{
-		CustomerID: request.CustomerID, Token: request.Token, Last4: request.Last4,
-		Status: request.Status, ExpiresAt: request.ExpiresAt,
+		Status: request.Status,
 	}
 	if err := h.cards.UpdateCard(c.Request.Context(), id, card); errors.Is(err, gorm.ErrRecordNotFound) {
 		respondWithError(c, http.StatusNotFound, "card not found")

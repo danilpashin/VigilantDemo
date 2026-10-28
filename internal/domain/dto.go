@@ -40,3 +40,7 @@ type CardDTO struct {
 	Status     string     `json:"status" binding:"required,oneof=ACTIVE BLOCKED EXPIRED CLOSED"`
 	ExpiresAt  *time.Time `json:"expires_at"`
 }
+
+type CardUpdateRequest struct {
+	Status string `json:"status" binding:"required,oneof=ACTIVE BLOCKED EXPIRED CLOSED"`
+}
