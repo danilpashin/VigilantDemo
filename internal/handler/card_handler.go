@@ -10,6 +10,7 @@ import (
 	"vigilant/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 )
 
@@ -45,10 +46,18 @@ func (h *CardHandler) CreateCard(c *gin.Context) {
 		ID: request.ID, CustomerID: request.CustomerID, Token: request.Token,
 		Last4: request.Last4, Status: request.Status, ExpiresAt: request.ExpiresAt,
 	}
+
 	if err := h.cards.CreateCard(c.Request.Context(), card); err != nil {
-		respondWithError(c, http.StatusInternalServerError, "could not create card")
-		return
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			respondWithError(c, http.StatusBadRequest, "invalid request data")
+			return
+		} else {
+			respondWithError(c, http.StatusInternalServerError, "could not create card")
+			return
+		}
 	}
+
 	c.JSON(http.StatusCreated, card)
 }
 
