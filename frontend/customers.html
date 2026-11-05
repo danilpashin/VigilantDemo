@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Клиенты — Антифрод-система</title>
+</head>
+<body>
+  <header>
+    <h1>Антифрод-система</h1>
+    <nav aria-label="Основная навигация">
+      <a href="index.html">Главная</a> |
+      <a href="customers.html" aria-current="page">Клиенты</a> |
+      <a href="customer.html">Информация о клиенте</a> |
+      <a href="audit-logs.html">Журнал действий</a> |
+      <a href="ruleset.html">Создать набор правил</a> |
+      <a href="reports.html">Отчёты</a> |
+      <a href="settings.html">Настройки</a> |
+      <a href="login.html">Выход</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Клиенты</h2>
+    <form action="customers.html" method="get">
+      <label for="search">Поиск по UUID, стране или городу</label>
+      <input id="search" name="search" type="search" maxlength="120">
+      <button type="submit">Найти</button>
+    </form>
+    <table>
+      <thead><tr><th>ID (UUID)</th><th>Статус</th><th>Страна</th><th>Город</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>550e8400-e29b-41d4-a716-446655440000</td><td>ACTIVE</td><td>RU</td><td>Москва</td><td><a href="customer.html">Открыть</a></td></tr>
+        <tr><td>6ba7b810-9dad-41d1-80b4-00c04fd430c8</td><td>RESTRICTED</td><td>RU</td><td>Казань</td><td><a href="customer.html">Открыть</a></td></tr>
+        <tr><td>7c9e6679-7425-40de-944b-e07fc1f90ae7</td><td>CLOSED</td><td>—</td><td>—</td><td><a href="customer.html">Открыть</a></td></tr>
+      </tbody>
+    </table>
+    <section aria-labelledby="error-info">
+      <h3 id="error-info">Проверка и возможные ошибки</h3>
+      <p>Поиск и загрузка списка пока не подключены к серверу, поэтому результаты на странице демонстрационные.</p>
+      <details>
+        <summary>Посмотреть примеры ошибок</summary>
+        <ul>
+          <li><strong>Запись не найдена:</strong> клиент с указанным UUID не найден.</li>
+          <li><strong>Ошибка подключения к БД:</strong> не удалось загрузить список клиентов. Повторите попытку позже.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Создать набор правил — Антифрод-система</title>
+</head>
+<body>
+  <header>
+    <h1>Антифрод-система</h1>
+    <nav aria-label="Основная навигация">
+      <a href="index.html">Главная</a> |
+      <a href="customers.html">Клиенты</a> |
+      <a href="customer.html">Информация о клиенте</a> |
+      <a href="audit-logs.html">Журнал действий</a> |
+      <a href="ruleset.html" aria-current="page">Создать набор правил</a> |
+      <a href="reports.html">Отчёты</a> |
+      <a href="settings.html">Настройки</a> |
+      <a href="login.html">Выход</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Набор правил</h2>
+    <p>Набор представляет собой единую конфигурацию JSON со всеми правилами. В каждый момент применяется один активный набор; создание новой версии заменит текущую после активации.</p>
+    <h3>Текущая версия</h3>
+    <ul>
+      <li>Версия: 3</li>
+      <li>Состояние: активна</li>
+      <li>Активирована: 2025-03-01</li>
+    </ul>
+    <h3>Создать новую версию набора</h3>
+    <form id="ruleset-form">
+      <p><label for="version">Версия</label><br><input id="version" name="version" type="number" min="1" step="1" value="4" required></p>
+      <p><label for="config">Полный файл конфигурации (JSON)</label><br>
+        <textarea id="config" name="config_snapshot" rows="16" cols="80" required>{
+  "rules": [
+    {
+      "code": "HIGH_AMOUNT",
+      "enabled": true,
+      "conditions": { "amount_minor_greater_than": 100000 },
+      "score": 400,
+      "verdict": "REVIEW"
+    },
+    {
+      "code": "BLOCKED_COUNTRY",
+      "enabled": true,
+      "conditions": { "country_in": ["XX"] },
+      "score": 900,
+      "verdict": "BLOCK"
+    }
+  ]
+}</textarea>
+      </p>
+      <p><label><input id="activate" name="activate" type="checkbox" checked> Активировать после проверки</label></p>
+      <button type="submit">Проверить JSON</button>
+      <output id="result" aria-live="polite"></output>
+    </form>
+    <script>
+      document.getElementById('ruleset-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        try {
+          const config = JSON.parse(document.getElementById('config').value);
+          if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error();
+          document.getElementById('result').textContent = 'JSON корректен. (Правила не сохранены: демонстрационный интерфейс)';
+        } catch {
+          document.getElementById('result').textContent = 'Ошибка: проверьте синтаксис JSON.';
+        }
+      });
+    </script>
+    <section aria-labelledby="ruleset-errors">
+      <h3 id="ruleset-errors">Возможные ошибки</h3>
+      <p>Синтаксис JSON проверяется в браузере. Остальные ошибки появятся после подключения сервера.</p>
+      <details>
+        <summary>Посмотреть примеры ошибок</summary>
+        <ul>
+          <li><strong>Отсутствует обязательное поле:</strong> заполните версию, контрольную сумму и конфигурацию.</li>
+          <li><strong>Неверные данные:</strong> конфигурация не является корректным JSON-объектом.</li>
+          <li><strong>Нарушение уникальности:</strong> версия набора правил уже существует.</li>
+          <li><strong>Ошибка подключения к БД:</strong> набор правил не удалось загрузить или сохранить.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

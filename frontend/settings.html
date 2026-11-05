@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Настройки — Антифрод-система</title>
+</head>
+<body>
+  <header>
+    <h1>Антифрод-система</h1>
+    <nav aria-label="Основная навигация">
+      <a href="index.html">Главная</a> |
+      <a href="customers.html">Клиенты</a> |
+      <a href="customer.html">Информация о клиенте</a> |
+      <a href="audit-logs.html">Журнал действий</a> |
+      <a href="ruleset.html">Создать набор правил</a> |
+      <a href="reports.html">Отчёты</a> |
+      <a href="settings.html" aria-current="page">Настройки</a> |
+      <a href="login.html">Выход</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Настройки</h2>
+    <form id="settings-form">
+      <fieldset>
+        <legend>Профиль пользователя</legend>
+        <p><label for="name">Имя</label><br><input id="name" name="name" type="text" value="Администратор" minlength="2" maxlength="120" required readonly></p>
+        <p><label for="login">Логин</label><br><input id="login" name="login" type="text" value="admin" minlength="3" maxlength="100" autocomplete="username" required readonly></p>
+        <p><label for="role-id">ID роли</label><br><input id="role-id" name="role_id" type="number" value="1" min="1" readonly></p>
+      </fieldset>
+      <button id="edit-button" type="button">Редактировать</button>
+      <button id="save-button" type="submit" hidden>Сохранить</button>
+      <button id="cancel-button" type="button" hidden>Отменить</button>
+      <output id="result" aria-live="polite"></output>
+    </form>
+    <section aria-labelledby="error-info">
+      <h3 id="error-info">Сообщения об ошибках</h3>
+      <p>После подключения к серверу ошибки будут отображаться здесь. Сейчас примеры показаны для демонстрации.</p>
+      <details>
+        <summary>Посмотреть примеры ошибок</summary>
+        <ul>
+          <li><strong>Отсутствует обязательное поле:</strong> укажите имя и логин.</li>
+          <li><strong>Неверные данные:</strong> проверьте формат введённых значений.</li>
+          <li><strong>Нарушение уникальности:</strong> такой логин уже используется.</li>
+          <li><strong>Ошибка подключения к БД:</strong> изменения не удалось загрузить или сохранить.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

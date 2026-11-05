@@ -1,0 +1,193 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1f2937;
+  background: #f3f6fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  line-height: 1.5;
+}
+
+header,
+main {
+  width: min(1100px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+header {
+  padding: 24px 0 16px;
+  border-bottom: 1px solid #d7dee8;
+}
+
+header h1 {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+main {
+  padding: 24px 0 48px;
+}
+
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+a {
+  color: #1457a6;
+}
+
+a:hover {
+  color: #0b3970;
+}
+
+form,
+section,
+table {
+  margin: 20px 0;
+}
+
+fieldset {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+}
+
+label {
+  font-weight: 600;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #aeb9c8;
+  border-radius: 6px;
+  background: #fff;
+}
+
+input:not([type="checkbox"]),
+select {
+  min-width: min(280px, 100%);
+}
+
+textarea {
+  width: min(100%, 760px);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+input[readonly] {
+  background: #eef2f7;
+  color: #1e2b3b;
+}
+
+button {
+  margin: 4px 6px 4px 0;
+  padding: 8px 14px;
+  border: 1px solid #174f91;
+  border-radius: 6px;
+  background: #1d5fae;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #164a89;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+output {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+section,
+form,
+nav,
+fieldset {
+  overflow-wrap: anywhere;
+}
+
+section {
+  padding: 16px;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
+}
+
+details {
+  margin-top: 12px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+th,
+td {
+  padding: 10px 12px;
+  border: 1px solid #d7dee8;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #e8eef6;
+}
+
+@media (max-width: 640px) {
+  header,
+  main {
+    width: min(100% - 20px, 1100px);
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}

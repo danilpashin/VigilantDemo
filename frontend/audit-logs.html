@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Журнал действий — Антифрод-система</title>
+</head>
+<body>
+  <header>
+    <h1>Антифрод-система</h1>
+    <nav aria-label="Основная навигация">
+      <a href="index.html">Главная</a> |
+      <a href="customers.html">Клиенты</a> |
+      <a href="customer.html">Информация о клиенте</a> |
+      <a href="audit-logs.html" aria-current="page">Журнал действий</a> |
+      <a href="ruleset.html">Создать набор правил</a> |
+      <a href="reports.html">Отчёты</a> |
+      <a href="settings.html">Настройки</a> |
+      <a href="login.html">Выход</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Журнал действий</h2>
+    <form action="audit-logs.html" method="get">
+      <label for="from">С</label>
+      <input id="from" name="from" type="date">
+      <label for="to">По</label>
+      <input id="to" name="to" type="date">
+      <label for="action">Тип действия</label>
+      <select id="action" name="action">
+        <option value="">Все действия</option>
+        <option>Вход в систему</option>
+        <option>Изменение клиента</option>
+        <option>Создание набора правил</option>
+      </select>
+      <button type="submit">Фильтровать</button>
+    </form>
+    <table>
+      <thead><tr><th>Дата и время</th><th>ID пользователя</th><th>Действие</th><th>Тип сущности</th><th>ID сущности</th><th>Детали</th></tr></thead>
+      <tbody>
+        <tr><td>2025-03-08 10:42</td><td>1</td><td>UPDATE</td><td>customer</td><td>550e8400-e29b-41d4-a716-446655440000</td><td>{"status":"RESTRICTED"}</td></tr>
+        <tr><td>2025-03-08 09:15</td><td>2</td><td>LOGIN</td><td>user</td><td>—</td><td>{"result":"success"}</td></tr>
+        <tr><td>2025-03-07 16:30</td><td>1</td><td>CREATE</td><td>ruleset</td><td>—</td><td>{"version":3}</td></tr>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

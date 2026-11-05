@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Вход — Антифрод-система</title>
+</head>
+<body>
+  <main>
+    <h1>Вход в систему</h1>
+    <form id="login-form">
+      <p>
+        <label for="login">Логин</label><br>
+        <input id="login" name="login" type="text" autocomplete="username" minlength="3" maxlength="100" required>
+      </p>
+      <p>
+        <label for="password">Пароль</label><br>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required>
+      </p>
+      <button type="submit">Войти</button>
+      <p><output id="message" aria-live="polite"></output></p>
+    </form>
+    <section aria-labelledby="login-errors">
+      <h2 id="login-errors">Возможные ошибки входа</h2>
+      <ul>
+        <li><strong>Отсутствуют обязательные поля:</strong> введите логин и пароль. Пустые поля также проверяются браузером.</li>
+        <li><strong>Неверные данные:</strong> логин или пароль не распознаны.</li>
+        <li><strong>Ошибка подключения к БД:</strong> не удалось проверить данные пользователя.</li>
+      </ul>
+      <p>Проверка логина и подключение к БД пока демонстрационные и не выполняются.</p>
+    </section>
+  </main>
+  <script>
+    document.getElementById('login-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      window.location.href = 'index.html';
+    });
+  </script>
+</body>
+</html>
