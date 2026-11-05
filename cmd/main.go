@@ -103,7 +103,7 @@ func runApp(databaseURL string) error {
 
 func newRouter(db *gorm.DB) *gin.Engine {
 	router := gin.New()
-	router.Use(gin.Logger(), gin.Recovery())
+	router.Use(corsMiddleware(), gin.Logger(), gin.Recovery())
 	router.GET("/health", healthCheck(db))
 
 	postgresRepository := repository.NewRepository(db)
@@ -148,6 +148,32 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	router.DELETE("/cards/:id", cardHandler.DeleteCard)
 
 	return router
+}
+
+func corsMiddleware() gin.HandlerFunc {
+	allowedOrigin := "http://localhost:3000"
+	allowedMethods := "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+	allowedHeaders := "Origin, Content-Type, Accept, Authorization"
+
+	return func(c *gin.Context) {
+		origin := c.GetHeader("Origin")
+		if origin == allowedOrigin {
+			c.Header("Access-Control-Allow-Origin", allowedOrigin)
+			c.Header("Access-Control-Allow-Credentials", "true")
+			c.Header("Vary", "Origin")
+		}
+
+		if c.Request.Method == http.MethodOptions {
+			if origin == allowedOrigin {
+				c.Header("Access-Control-Allow-Methods", allowedMethods)
+				c.Header("Access-Control-Allow-Headers", allowedHeaders)
+			}
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+
+		c.Next()
+	}
 }
 
 func healthCheck(db *gorm.DB) gin.HandlerFunc {

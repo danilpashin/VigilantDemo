@@ -32,6 +32,7 @@
     <h3>Создать новую версию набора</h3>
     <form id="ruleset-form">
       <p><label for="version">Версия</label><br><input id="version" name="version" type="number" min="1" step="1" value="4" required></p>
+      <p><label for="content-checksum">Контрольная сумма</label><br><input id="content-checksum" name="content_checksum" type="text" value="test-checksum" required></p>
       <p><label for="config">Полный файл конфигурации (JSON)</label><br>
         <textarea id="config" name="config_snapshot" rows="16" cols="80" required>{
   "rules": [
@@ -52,35 +53,61 @@
   ]
 }</textarea>
       </p>
-      <p><label><input id="activate" name="activate" type="checkbox" checked> Активировать после проверки</label></p>
-      <button type="submit">Проверить JSON</button>
+      <p>Форма создаёт набор правил через API. Активация набора этим запросом не выполняется.</p>
+      <button id="submit-button" type="submit">Создать набор правил</button>
       <output id="result" aria-live="polite"></output>
     </form>
     <script>
-      document.getElementById('ruleset-form').addEventListener('submit', function (event) {
+      const rulesetForm = document.getElementById('ruleset-form');
+      const result = document.getElementById('result');
+      const submitButton = document.getElementById('submit-button');
+
+      rulesetForm.addEventListener('submit', async function (event) {
         event.preventDefault();
+        result.textContent = '';
+        submitButton.disabled = true;
+
         try {
           const config = JSON.parse(document.getElementById('config').value);
-          if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error();
-          document.getElementById('result').textContent = 'JSON корректен. (Правила не сохранены: демонстрационный интерфейс)';
-        } catch {
-          document.getElementById('result').textContent = 'Ошибка: проверьте синтаксис JSON.';
+          if (!config || typeof config !== 'object' || Array.isArray(config)) {
+            throw new Error('Корнем конфигурации должен быть JSON-объект.');
+          }
+
+          const payload = {
+            version: Number(document.getElementById('version').value),
+            content_checksum: document.getElementById('content-checksum').value.trim(),
+            config_snapshot: config
+          };
+
+          if (!Number.isInteger(payload.version) || payload.version <= 0) {
+            throw new Error('Версия должна быть положительным целым числом.');
+          }
+          if (!payload.content_checksum) {
+            throw new Error('Укажите контрольную сумму.');
+          }
+
+          result.textContent = 'Отправка набора правил...';
+          const response = await fetch('http://localhost:8080/rulesets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const responseBody = await response.json();
+          if (!response.ok) {
+            throw new Error(responseBody.error || `Сервер вернул ошибку ${response.status}.`);
+          }
+
+          result.textContent = `Набор правил версии ${responseBody.version} успешно создан.`;
+        } catch (error) {
+          result.textContent = error instanceof SyntaxError
+            ? 'Ошибка: проверьте синтаксис JSON.'
+            : `Не удалось создать набор правил: ${error.message}`;
+        } finally {
+          submitButton.disabled = false;
         }
       });
     </script>
-    <section aria-labelledby="ruleset-errors">
-      <h3 id="ruleset-errors">Возможные ошибки</h3>
-      <p>Синтаксис JSON проверяется в браузере. Остальные ошибки появятся после подключения сервера.</p>
-      <details>
-        <summary>Посмотреть примеры ошибок</summary>
-        <ul>
-          <li><strong>Отсутствует обязательное поле:</strong> заполните версию, контрольную сумму и конфигурацию.</li>
-          <li><strong>Неверные данные:</strong> конфигурация не является корректным JSON-объектом.</li>
-          <li><strong>Нарушение уникальности:</strong> версия набора правил уже существует.</li>
-          <li><strong>Ошибка подключения к БД:</strong> набор правил не удалось загрузить или сохранить.</li>
-        </ul>
-      </details>
-    </section>
   </main>
 </body>
 </html>

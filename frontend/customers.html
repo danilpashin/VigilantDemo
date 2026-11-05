@@ -27,25 +27,97 @@
       <input id="search" name="search" type="search" maxlength="120">
       <button type="submit">Найти</button>
     </form>
+    <p id="customers-status" role="status" aria-live="polite">Загрузка списка клиентов...</p>
     <table>
       <thead><tr><th>ID (UUID)</th><th>Статус</th><th>Страна</th><th>Город</th><th></th></tr></thead>
-      <tbody>
-        <tr><td>550e8400-e29b-41d4-a716-446655440000</td><td>ACTIVE</td><td>RU</td><td>Москва</td><td><a href="customer.html">Открыть</a></td></tr>
-        <tr><td>6ba7b810-9dad-41d1-80b4-00c04fd430c8</td><td>RESTRICTED</td><td>RU</td><td>Казань</td><td><a href="customer.html">Открыть</a></td></tr>
-        <tr><td>7c9e6679-7425-40de-944b-e07fc1f90ae7</td><td>CLOSED</td><td>—</td><td>—</td><td><a href="customer.html">Открыть</a></td></tr>
-      </tbody>
+      <tbody id="customers-body"></tbody>
     </table>
-    <section aria-labelledby="error-info">
-      <h3 id="error-info">Проверка и возможные ошибки</h3>
-      <p>Поиск и загрузка списка пока не подключены к серверу, поэтому результаты на странице демонстрационные.</p>
-      <details>
-        <summary>Посмотреть примеры ошибок</summary>
-        <ul>
-          <li><strong>Запись не найдена:</strong> клиент с указанным UUID не найден.</li>
-          <li><strong>Ошибка подключения к БД:</strong> не удалось загрузить список клиентов. Повторите попытку позже.</li>
-        </ul>
-      </details>
-    </section>
+    <script>
+      const customersBody = document.getElementById('customers-body');
+      const customersStatus = document.getElementById('customers-status');
+      const searchForm = document.querySelector('form');
+      const searchInput = document.getElementById('search');
+      let customers = [];
+
+      function appendCell(row, value) {
+        const cell = document.createElement('td');
+        cell.textContent = value == null || value === '' ? '—' : String(value).trim();
+        row.appendChild(cell);
+      }
+
+      function renderCustomers(search = '') {
+        const query = search.trim().toLocaleLowerCase();
+        const filteredCustomers = customers.filter((customer) => {
+          const searchableText = [
+            customer.id,
+            customer.status,
+            customer.home_country,
+            customer.home_city
+          ].filter(Boolean).join(' ').toLocaleLowerCase();
+          return searchableText.includes(query);
+        });
+
+        customersBody.replaceChildren();
+        for (const customer of filteredCustomers) {
+          const row = document.createElement('tr');
+          appendCell(row, customer.id);
+          appendCell(row, customer.status);
+          appendCell(row, customer.home_country);
+          appendCell(row, customer.home_city);
+
+          const actionCell = document.createElement('td');
+          const link = document.createElement('a');
+          link.href = `customer.html?id=${encodeURIComponent(customer.id)}`;
+          link.textContent = 'Открыть';
+          actionCell.appendChild(link);
+          row.appendChild(actionCell);
+          customersBody.appendChild(row);
+        }
+
+        if (filteredCustomers.length === 0) {
+          const row = document.createElement('tr');
+          const cell = document.createElement('td');
+          cell.colSpan = 5;
+          cell.textContent = customers.length === 0
+            ? 'В базе пока нет клиентов.'
+            : 'По заданному запросу клиенты не найдены.';
+          row.appendChild(cell);
+          customersBody.appendChild(row);
+        }
+
+        customersStatus.textContent = query
+          ? `Найдено клиентов: ${filteredCustomers.length}`
+          : `Загружено клиентов: ${customers.length}`;
+      }
+
+      searchForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        renderCustomers(searchInput.value);
+      });
+
+      async function loadCustomers() {
+        try {
+          const response = await fetch('http://localhost:8080/customers');
+          if (!response.ok) {
+            throw new Error(`Сервер вернул ошибку ${response.status}.`);
+          }
+
+          const responseBody = await response.json();
+          if (responseBody !== null && !Array.isArray(responseBody)) {
+            throw new Error('Сервер вернул некорректный список клиентов.');
+          }
+
+          customers = responseBody ?? [];
+          renderCustomers(searchInput.value);
+        } catch (error) {
+          customersStatus.textContent = `Не удалось загрузить клиентов: ${error.message}`;
+        }
+      }
+
+      const initialSearch = new URLSearchParams(window.location.search).get('search');
+      if (initialSearch) searchInput.value = initialSearch;
+      loadCustomers();
+    </script>
   </main>
 </body>
 </html>

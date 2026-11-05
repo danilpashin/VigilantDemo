@@ -36,14 +36,65 @@
       </select>
       <button type="submit">Фильтровать</button>
     </form>
+    <p id="audit-logs-status" role="status" aria-live="polite">Загрузка журнала действий...</p>
     <table>
       <thead><tr><th>Дата и время</th><th>ID пользователя</th><th>Действие</th><th>Тип сущности</th><th>ID сущности</th><th>Детали</th></tr></thead>
-      <tbody>
-        <tr><td>2025-03-08 10:42</td><td>1</td><td>UPDATE</td><td>customer</td><td>550e8400-e29b-41d4-a716-446655440000</td><td>{"status":"RESTRICTED"}</td></tr>
-        <tr><td>2025-03-08 09:15</td><td>2</td><td>LOGIN</td><td>user</td><td>—</td><td>{"result":"success"}</td></tr>
-        <tr><td>2025-03-07 16:30</td><td>1</td><td>CREATE</td><td>ruleset</td><td>—</td><td>{"version":3}</td></tr>
-      </tbody>
+      <tbody id="audit-logs-body"></tbody>
     </table>
+    <script>
+      const auditLogsBody = document.getElementById("audit-logs-body");
+      const auditLogsStatus = document.getElementById("audit-logs-status");
+
+      function formatDateTime(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value;
+
+        const pad = (part) => String(part).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function addCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      }
+
+      async function loadAuditLogs() {
+        try {
+          const response = await fetch("http://localhost:8080/audit-logs");
+          if (!response.ok) {
+            throw new Error(`Сервер вернул ошибку ${response.status}`);
+          }
+
+          const auditLogs = await response.json();
+          if (!Array.isArray(auditLogs)) {
+            throw new Error("Сервер вернул некорректный список журналов");
+          }
+
+          auditLogsBody.replaceChildren();
+          for (const auditLog of auditLogs) {
+            const row = document.createElement("tr");
+            addCell(row, formatDateTime(auditLog.created_at));
+            addCell(row, auditLog.user_id == null ? "—" : String(auditLog.user_id));
+            addCell(row, auditLog.action ?? "—");
+            addCell(row, auditLog.entity_type ?? "—");
+            addCell(row, auditLog.entity_id ?? "—");
+            addCell(row, JSON.stringify(auditLog.details ?? {}));
+            auditLogsBody.appendChild(row);
+          }
+
+          auditLogsStatus.textContent = auditLogs.length
+            ? `Загружено записей: ${auditLogs.length}`
+            : "Записей в журнале пока нет.";
+        } catch (error) {
+          auditLogsStatus.textContent = `Не удалось загрузить журнал действий: ${error.message}`;
+        }
+      }
+
+      loadAuditLogs();
+    </script>
   </main>
 </body>
 </html>

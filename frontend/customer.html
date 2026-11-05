@@ -23,14 +23,15 @@
   <main>
     <h2>Информация о клиенте</h2>
     <p><a href="customers.html">← К списку клиентов</a></p>
-    <form onsubmit="event.preventDefault(); document.getElementById('result').textContent = 'Данные проверены (демо, без сохранения).';">
-      <p><label for="client-id">ID клиента (UUID)</label><br><input id="client-id" name="id" type="text" value="550e8400-e29b-41d4-a716-446655440000" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" readonly></p>
+    <form id="customer-form">
+      <p><label for="client-id">ID клиента (UUID)</label><br><input id="client-id" name="id" type="text" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" readonly></p>
       <p><label for="status">Статус</label><br>
         <select id="status" name="status" required><option value="ACTIVE">Активен</option><option value="RESTRICTED">Ограничен</option><option value="CLOSED">Закрыт</option></select>
       </p>
-      <p><label for="home-country">Страна проживания (ISO, 2 символа)</label><br><input id="home-country" name="home_country" type="text" minlength="2" maxlength="2" pattern="[A-Za-z]{2}" value="RU"></p>
-      <p><label for="home-city">Город проживания</label><br><input id="home-city" name="home_city" type="text" maxlength="200" value="Москва"></p>
-      <button type="submit">Проверить изменения</button>
+      <p><label for="home-country">Страна проживания (ISO, 2 символа)</label><br><input id="home-country" name="home_country" type="text" minlength="2" maxlength="2" pattern="[A-Za-z]{2}"></p>
+      <p><label for="home-city">Город проживания</label><br><input id="home-city" name="home_city" type="text" maxlength="200"></p>
+      <button id="save-customer" type="submit" disabled>Сохранить изменения</button>
+      <button id="delete-customer" type="button" disabled>Удалить клиента</button>
       <output id="result" aria-live="polite"></output>
     </form>
     <h3>Карты клиента</h3>
@@ -38,6 +39,128 @@
       <thead><tr><th>ID карты</th><th>Последние 4 цифры</th><th>Статус</th><th>Срок действия</th></tr></thead>
       <tbody><tr><td>4bbd0c49-3f8c-4a11-9a26-5f1f5e971234</td><td>4242</td><td>ACTIVE</td><td>2027-06</td></tr></tbody>
     </table>
+    <script>
+      const customerForm = document.getElementById('customer-form');
+      const customerResult = document.getElementById('result');
+      const saveCustomerButton = document.getElementById('save-customer');
+      const deleteCustomerButton = document.getElementById('delete-customer');
+      const customerIdInput = document.getElementById('client-id');
+      let customerLoaded = false;
+
+      async function loadCustomer() {
+        const customerId = new URLSearchParams(window.location.search).get('id');
+        if (!customerId) {
+          customerResult.textContent = 'Откройте клиента из списка, чтобы загрузить его данные.';
+          return;
+        }
+
+        customerIdInput.value = customerId;
+        customerResult.textContent = 'Загрузка данных клиента...';
+
+        try {
+          const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`);
+          if (!response.ok) {
+            let message = `Сервер вернул ошибку ${response.status}.`;
+            try {
+              const errorBody = await response.json();
+              message = errorBody.error || message;
+            } catch {}
+            throw new Error(message);
+          }
+
+          const customer = await response.json();
+          customerIdInput.value = customer.id;
+          document.getElementById('status').value = customer.status;
+          document.getElementById('home-country').value = customer.home_country ?? '';
+          document.getElementById('home-city').value = customer.home_city ?? '';
+          customerLoaded = true;
+          saveCustomerButton.disabled = false;
+          deleteCustomerButton.disabled = false;
+          customerResult.textContent = 'Данные клиента загружены.';
+        } catch (error) {
+          customerResult.textContent = `Не удалось загрузить клиента: ${error.message}`;
+        }
+      }
+
+      customerForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        customerResult.textContent = '';
+
+        const customerId = document.getElementById('client-id').value.trim();
+        const country = document.getElementById('home-country').value.trim().toUpperCase();
+        const city = document.getElementById('home-city').value.trim();
+        const payload = {
+          status: document.getElementById('status').value,
+          home_country: country || null,
+          home_city: city || null
+        };
+
+        saveCustomerButton.disabled = true;
+        deleteCustomerButton.disabled = true;
+        customerResult.textContent = 'Сохранение изменений...';
+
+        try {
+          const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            let message = `Сервер вернул ошибку ${response.status}.`;
+            try {
+              const errorBody = await response.json();
+              message = errorBody.error || message;
+            } catch {}
+            throw new Error(message);
+          }
+
+          customerResult.textContent = 'Данные клиента успешно обновлены.';
+        } catch (error) {
+          customerResult.textContent = `Не удалось сохранить изменения: ${error.message}`;
+        } finally {
+          saveCustomerButton.disabled = !customerLoaded;
+          deleteCustomerButton.disabled = !customerLoaded;
+        }
+      });
+
+      deleteCustomerButton.addEventListener('click', async function () {
+        const customerId = customerIdInput.value.trim();
+        if (!customerLoaded || !customerId) return;
+        if (!window.confirm('Вы действительно хотите удалить этого клиента?')) return;
+
+        saveCustomerButton.disabled = true;
+        deleteCustomerButton.disabled = true;
+        customerResult.textContent = 'Удаление клиента...';
+
+        try {
+          const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`, {
+            method: 'DELETE'
+          });
+
+          if (!response.ok) {
+            let message = `Сервер вернул ошибку ${response.status}.`;
+            try {
+              const errorBody = await response.json();
+              message = errorBody.error || message;
+            } catch {}
+            throw new Error(message);
+          }
+
+          customerLoaded = false;
+          customerResult.textContent = 'Клиент удалён. Возвращаемся к списку клиентов...';
+          window.setTimeout(() => {
+            window.location.href = 'customers.html';
+          }, 800);
+        } catch (error) {
+          customerResult.textContent = `Не удалось удалить клиента: ${error.message}`;
+          saveCustomerButton.disabled = !customerLoaded;
+          deleteCustomerButton.disabled = !customerLoaded;
+        }
+      });
+
+      loadCustomer();
+    </script>
   </main>
 </body>
 </html>
