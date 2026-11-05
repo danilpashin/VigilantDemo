@@ -34,6 +34,14 @@ func (r *Repository) GetUser(ctx context.Context, id int) (*models.User, error) 
 	return &user, nil
 }
 
+func (r *Repository) GetUserByLogin(ctx context.Context, login string) (*models.User, error) {
+	var user models.User
+	if err := r.db.WithContext(ctx).Where("login = ?", login).First(&user).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
 func (r *Repository) UpdateUser(ctx context.Context, id int, user *models.User) error {
 	result := r.db.WithContext(ctx).Model(&models.User{}).Where("id = ?", id).Updates(map[string]interface{}{
 		"name":          user.Name,

@@ -45,6 +45,11 @@
       const auditLogsBody = document.getElementById("audit-logs-body");
       const auditLogsStatus = document.getElementById("audit-logs-status");
 
+      function authHeaders() {
+        const token = localStorage.getItem("vigilant_token");
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      }
+
       function formatDateTime(value) {
         if (!value) return "—";
 
@@ -63,7 +68,9 @@
 
       async function loadAuditLogs() {
         try {
-          const response = await fetch("http://localhost:8080/audit-logs");
+          const response = await fetch("http://localhost:8080/audit-logs", {
+            headers: authHeaders()
+          });
           if (!response.ok) {
             throw new Error(`Сервер вернул ошибку ${response.status}`);
           }

@@ -39,6 +39,11 @@
       const searchInput = document.getElementById('search');
       let customers = [];
 
+      function authHeaders(headers = {}) {
+        const token = localStorage.getItem('vigilant_token');
+        return { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      }
+
       function appendCell(row, value) {
         const cell = document.createElement('td');
         cell.textContent = value == null || value === '' ? '—' : String(value).trim();
@@ -97,7 +102,9 @@
 
       async function loadCustomers() {
         try {
-          const response = await fetch('http://localhost:8080/customers');
+          const response = await fetch('http://localhost:8080/customers', {
+            headers: authHeaders()
+          });
           if (!response.ok) {
             throw new Error(`Сервер вернул ошибку ${response.status}.`);
           }

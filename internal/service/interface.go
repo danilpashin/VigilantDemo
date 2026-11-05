@@ -8,6 +8,7 @@ import (
 
 type UserService interface {
 	CreateUser(ctx context.Context, user *models.User, password string) error
+	AuthorizeUser(ctx context.Context, login, password string) (string, error)
 	ListUsers(ctx context.Context) ([]models.User, error)
 	GetUser(ctx context.Context, id int) (*models.User, error)
 	UpdateUser(ctx context.Context, id int, user *models.User, password string) error

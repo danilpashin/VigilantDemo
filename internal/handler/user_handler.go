@@ -19,6 +19,25 @@ func NewUserHandler(users service.UserService) *UserHandler {
 	return &UserHandler{users: users}
 }
 
+func (h *UserHandler) AuthorizeUser(c *gin.Context) {
+	var request domain.AuthorizeUserDTO
+	if err := c.ShouldBindJSON(&request); err != nil {
+		respondWithError(c, http.StatusBadRequest, "login and password are required")
+		return
+	}
+
+	token, err := h.users.AuthorizeUser(c.Request.Context(), request.Login, request.Password)
+	if errors.Is(err, service.ErrInvalidCredentials) {
+		respondWithError(c, http.StatusUnauthorized, "invalid login or password")
+		return
+	}
+	if err != nil {
+		respondWithError(c, http.StatusInternalServerError, "could not authorize user")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"token": token, "token_type": "Bearer"})
+}
+
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	var request domain.UserDTO
 	if err := c.ShouldBindJSON(&request); err != nil {

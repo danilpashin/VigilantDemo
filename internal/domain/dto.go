@@ -2,6 +2,11 @@ package domain
 
 import "time"
 
+type AuthorizeUserDTO struct {
+	Login    string `json:"login" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
 type UserDTO struct {
 	Name     string `json:"name" binding:"required"`
 	Login    string `json:"login" binding:"required"`

@@ -17,6 +17,7 @@ import (
 	"github.com/joho/godotenv"
 	"gorm.io/gorm"
 
+	"vigilant/internal/auth"
 	"vigilant/internal/database"
 	"vigilant/internal/handler"
 	"vigilant/internal/repository"
@@ -103,7 +104,7 @@ func runApp(databaseURL string) error {
 
 func newRouter(db *gorm.DB) *gin.Engine {
 	router := gin.New()
-	router.Use(corsMiddleware(), gin.Logger(), gin.Recovery())
+	router.Use(corsMiddleware(), gin.Logger(), gin.Recovery(), bearerAuthMiddleware())
 	router.GET("/health", healthCheck(db))
 
 	postgresRepository := repository.NewRepository(db)
@@ -121,6 +122,7 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	customerHandler := handler.NewCustomerHandler(customerService)
 	cardHandler := handler.NewCardHandler(cardService)
 
+	router.POST("/users/authorize", userHandler.AuthorizeUser)
 	router.POST("/users", userHandler.CreateUser)
 	router.GET("/users", userHandler.ListUsers)
 	router.GET("/users/:id", userHandler.GetUser)
@@ -148,6 +150,35 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	router.DELETE("/cards/:id", cardHandler.DeleteCard)
 
 	return router
+}
+
+func bearerAuthMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.URL.Path == "/health" ||
+			c.Request.URL.Path == "/users/authorize" ||
+			(c.Request.URL.Path == "/users" && c.Request.Method == http.MethodPost) {
+			c.Next()
+			return
+		}
+
+		const prefix = "Bearer "
+		header := c.GetHeader("Authorization")
+		if !strings.HasPrefix(header, prefix) {
+			respondUnauthorized(c)
+			return
+		}
+		userID, err := auth.ValidateToken(strings.TrimSpace(strings.TrimPrefix(header, prefix)))
+		if err != nil {
+			respondUnauthorized(c)
+			return
+		}
+		c.Set("userID", userID)
+		c.Next()
+	}
+}
+
+func respondUnauthorized(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid bearer token"})
 }
 
 func corsMiddleware() gin.HandlerFunc {

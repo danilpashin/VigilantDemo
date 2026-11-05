@@ -21,20 +21,41 @@
       <button type="submit">Войти</button>
       <p><output id="message" aria-live="polite"></output></p>
     </form>
-    <section aria-labelledby="login-errors">
-      <h2 id="login-errors">Возможные ошибки входа</h2>
-      <ul>
-        <li><strong>Отсутствуют обязательные поля:</strong> введите логин и пароль. Пустые поля также проверяются браузером.</li>
-        <li><strong>Неверные данные:</strong> логин или пароль не распознаны.</li>
-        <li><strong>Ошибка подключения к БД:</strong> не удалось проверить данные пользователя.</li>
-      </ul>
-      <p>Проверка логина и подключение к БД пока демонстрационные и не выполняются.</p>
-    </section>
   </main>
   <script>
-    document.getElementById('login-form').addEventListener('submit', function (event) {
+    const loginForm = document.getElementById('login-form');
+    const loginMessage = document.getElementById('message');
+
+    loginForm.addEventListener('submit', async function (event) {
       event.preventDefault();
-      window.location.href = 'index.html';
+      const submitButton = loginForm.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      loginMessage.textContent = 'Проверка данных...';
+
+      try {
+        const response = await fetch('http://localhost:8080/users/authorize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            login: document.getElementById('login').value.trim(),
+            password: document.getElementById('password').value
+          })
+        });
+        const responseBody = await response.json();
+        if (!response.ok) {
+          throw new Error(responseBody.error || `Сервер вернул ошибку ${response.status}.`);
+        }
+        if (!responseBody.token) {
+          throw new Error('Сервер не вернул токен авторизации.');
+        }
+
+        localStorage.setItem('vigilant_token', responseBody.token);
+        window.location.href = 'index.html';
+      } catch (error) {
+        loginMessage.textContent = `Не удалось войти: ${error.message}`;
+      } finally {
+        submitButton.disabled = false;
+      }
     });
   </script>
 </body>

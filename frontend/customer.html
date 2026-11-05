@@ -47,6 +47,11 @@
       const customerIdInput = document.getElementById('client-id');
       let customerLoaded = false;
 
+      function authHeaders(headers = {}) {
+        const token = localStorage.getItem('vigilant_token');
+        return { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      }
+
       async function loadCustomer() {
         const customerId = new URLSearchParams(window.location.search).get('id');
         if (!customerId) {
@@ -58,7 +63,9 @@
         customerResult.textContent = 'Загрузка данных клиента...';
 
         try {
-          const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`);
+          const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`, {
+            headers: authHeaders()
+          });
           if (!response.ok) {
             let message = `Сервер вернул ошибку ${response.status}.`;
             try {
@@ -102,7 +109,7 @@
         try {
           const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(payload)
           });
 
@@ -135,7 +142,8 @@
 
         try {
           const response = await fetch(`http://localhost:8080/customers/${encodeURIComponent(customerId)}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: authHeaders()
           });
 
           if (!response.ok) {
