@@ -23,11 +23,13 @@
   <main>
     <h2>Набор правил</h2>
     <p>Набор представляет собой единую конфигурацию JSON со всеми правилами. В каждый момент применяется один активный набор; создание новой версии заменит текущую после активации.</p>
-    <h3>Текущая версия</h3>
+    <h3>Последний набор правил</h3>
+    <p id="latest-ruleset-status" role="status" aria-live="polite">Загрузка последнего набора правил...</p>
     <ul>
-      <li>Версия: 3</li>
-      <li>Состояние: активна</li>
-      <li>Активирована: 2025-03-01</li>
+      <li>Версия: <span id="latest-ruleset-version">—</span></li>
+      <li>Состояние: <span id="latest-ruleset-state">—</span></li>
+      <li>Создан: <span id="latest-ruleset-created">—</span></li>
+      <li>Активирован: <span id="latest-ruleset-activated">—</span></li>
     </ul>
     <h3>Создать новую версию набора</h3>
     <form id="ruleset-form">
@@ -61,10 +63,60 @@
       const rulesetForm = document.getElementById('ruleset-form');
       const result = document.getElementById('result');
       const submitButton = document.getElementById('submit-button');
+      const latestRulesetStatus = document.getElementById('latest-ruleset-status');
 
       function authHeaders(headers = {}) {
         const token = localStorage.getItem('vigilant_token');
         return { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      }
+
+      function formatDate(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value;
+        return new Intl.DateTimeFormat('ru-RU', {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        }).format(date);
+      }
+
+      async function loadLatestRuleset() {
+        try {
+          const response = await fetch('http://localhost:8080/rulesets', {
+            headers: authHeaders()
+          });
+          const rulesets = await response.json();
+          if (!response.ok) {
+            throw new Error(rulesets.error || `Сервер вернул ошибку ${response.status}.`);
+          }
+          if (!Array.isArray(rulesets)) {
+            throw new Error('Сервер вернул некорректный список наборов правил.');
+          }
+
+          if (rulesets.length === 0) {
+            document.getElementById('latest-ruleset-version').textContent = '—';
+            document.getElementById('latest-ruleset-state').textContent = '—';
+            document.getElementById('latest-ruleset-created').textContent = '—';
+            document.getElementById('latest-ruleset-activated').textContent = '—';
+            latestRulesetStatus.textContent = 'Наборы правил ещё не созданы.';
+            return;
+          }
+
+          const latest = rulesets.reduce((highest, current) =>
+            Number(current.version) > Number(highest.version) ? current : highest
+          );
+          const state = latest.deactivated_at
+            ? 'Деактивирован'
+            : latest.activated_at ? 'Активен' : 'Не активирован';
+
+          document.getElementById('latest-ruleset-version').textContent = latest.version;
+          document.getElementById('latest-ruleset-state').textContent = state;
+          document.getElementById('latest-ruleset-created').textContent = formatDate(latest.created_at);
+          document.getElementById('latest-ruleset-activated').textContent = formatDate(latest.activated_at);
+          latestRulesetStatus.textContent = 'Последний набор правил загружен.';
+        } catch (error) {
+          latestRulesetStatus.textContent = `Не удалось загрузить последний набор правил: ${error.message}`;
+        }
       }
 
       rulesetForm.addEventListener('submit', async function (event) {
@@ -104,6 +156,7 @@
           }
 
           result.textContent = `Набор правил версии ${responseBody.version} успешно создан.`;
+          await loadLatestRuleset();
         } catch (error) {
           result.textContent = error instanceof SyntaxError
             ? 'Ошибка: проверьте синтаксис JSON.'
@@ -112,6 +165,8 @@
           submitButton.disabled = false;
         }
       });
+
+      loadLatestRuleset();
     </script>
   </main>
 </body>
