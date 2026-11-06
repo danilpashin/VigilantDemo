@@ -44,3 +44,8 @@ type CardService interface {
 	UpdateCard(ctx context.Context, id string, card *models.Card) error
 	DeleteCard(ctx context.Context, id string) error
 }
+
+type AuthorizationAttemptService interface {
+	CreateAuthorizationAttempt(ctx context.Context, attempt *models.AuthorizationAttempt) error
+	ListAuthorizationAttempts(ctx context.Context) ([]models.AuthorizationAttempt, error)
+}

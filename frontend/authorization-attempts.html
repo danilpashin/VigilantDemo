@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="styles.css">
+  <title>Транзакции — Антифрод-система</title>
+</head>
+<body>
+  <header>
+    <h1>Антифрод-система</h1>
+    <nav aria-label="Основная навигация">
+      <a href="index.html">Главная</a> |
+      <a href="customers.html">Клиенты</a> |
+      <a href="customer.html">Информация о клиенте</a> |
+      <a href="authorization-attempts.html" aria-current="page">Транзакции</a> |
+      <a href="audit-logs.html">Журнал действий</a> |
+      <a href="ruleset.html">Создать набор правил</a> |
+      <a href="reports.html">Отчёты</a> |
+      <a href="settings.html">Настройки</a> |
+      <a href="login.html">Выход</a>
+    </nav>
+  </header>
+  <main>
+    <h2>Транзакции</h2>
+    <p id="authorization-attempts-status" role="status" aria-live="polite">Загрузка транзакций...</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Время операции</th>
+          <th scope="col">ID транзакции</th>
+          <th scope="col">ID клиента</th>
+          <th scope="col">ID карты</th>
+          <th scope="col">ID продавца</th>
+          <th scope="col">Сумма (₽)</th>
+          <th scope="col">Валюта</th>
+          <th scope="col">Дата создания записи</th>
+        </tr>
+      </thead>
+      <tbody id="authorization-attempts-body"></tbody>
+    </table>
+    <script>
+      const attemptsBody = document.getElementById("authorization-attempts-body");
+      const attemptsStatus = document.getElementById("authorization-attempts-status");
+
+      function authHeaders() {
+        const token = localStorage.getItem("vigilant_token");
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      }
+
+      function formatDateTime(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value;
+
+        const pad = (part) => String(part).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function formatRubles(kopecks) {
+        if (kopecks == null || !/^-?\d+$/.test(String(kopecks))) return "—";
+
+        const amount = BigInt(kopecks);
+        const rubles = amount / 100n;
+        const kops = (amount % 100n).toString().padStart(2, "0");
+        return `${rubles},${kops}`;
+      }
+
+      function addCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value == null || value === "" ? "—" : String(value);
+        row.appendChild(cell);
+      }
+
+      async function loadAuthorizationAttempts() {
+        try {
+          const response = await fetch("http://localhost:8080/authorization-attempts", {
+            headers: authHeaders()
+          });
+          if (!response.ok) {
+            throw new Error(`Сервер вернул ошибку ${response.status}`);
+          }
+
+          const attempts = await response.json();
+          if (!Array.isArray(attempts)) {
+            throw new Error("Сервер вернул некорректный список транзакций");
+          }
+
+          attemptsBody.replaceChildren();
+          for (const attempt of attempts) {
+            const row = document.createElement("tr");
+            addCell(row, formatDateTime(attempt.occurred_at));
+            addCell(row, attempt.id);
+            addCell(row, attempt.customer_id);
+            addCell(row, attempt.card_id);
+            addCell(row, attempt.merchant_id);
+            addCell(row, formatRubles(attempt.amount_minor));
+            addCell(row, attempt.currency);
+            addCell(row, formatDateTime(attempt.created_at));
+            attemptsBody.appendChild(row);
+          }
+
+          attemptsStatus.textContent = attempts.length
+            ? `Загружено транзакций: ${attempts.length}`
+            : "Транзакций пока нет.";
+        } catch (error) {
+          attemptsStatus.textContent = `Не удалось загрузить транзакции: ${error.message}`;
+        }
+      }
+
+      loadAuthorizationAttempts();
+    </script>
+  </main>
+</body>
+</html>

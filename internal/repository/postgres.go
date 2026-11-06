@@ -184,9 +184,20 @@ func (r *Repository) DeleteCard(ctx context.Context, id string) error {
 	return nil
 }
 
+func (r *Repository) CreateAuthorizationAttempt(ctx context.Context, attempt *models.AuthorizationAttempt) error {
+	return r.db.WithContext(ctx).Create(attempt).Error
+}
+
+func (r *Repository) ListAuthorizationAttempts(ctx context.Context) ([]models.AuthorizationAttempt, error) {
+	var attempts []models.AuthorizationAttempt
+	err := r.db.WithContext(ctx).Order("occurred_at DESC").Find(&attempts).Error
+	return attempts, err
+}
+
 var _ UserRepository = (*Repository)(nil)
 var _ AuditLogRepository = (*Repository)(nil)
 var _ RulesetRepository = (*Repository)(nil)
 var _ RoleRepository = (*Repository)(nil)
 var _ CustomerRepository = (*Repository)(nil)
 var _ CardRepository = (*Repository)(nil)
+var _ AuthorizationAttemptRepository = (*Repository)(nil)

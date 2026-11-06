@@ -49,3 +49,13 @@ type CardDTO struct {
 type CardUpdateRequest struct {
 	Status string `json:"status" binding:"required,oneof=ACTIVE BLOCKED EXPIRED CLOSED"`
 }
+
+type AuthorizationAttemptDTO struct {
+	ID          string    `json:"id"`
+	CustomerID  string    `json:"customer_id" binding:"required"`
+	CardID      string    `json:"card_id" binding:"required"`
+	MerchantID  *string   `json:"merchant_id"`
+	OccurredAt  time.Time `json:"occurred_at" binding:"required"`
+	AmountMinor int64     `json:"amount_minor" binding:"required,gt=0"`
+	Currency    string    `json:"currency" binding:"required,len=3"`
+}

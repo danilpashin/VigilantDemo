@@ -114,6 +114,7 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	roleService := service.NewRoleService(postgresRepository)
 	customerService := service.NewCustomerService(postgresRepository)
 	cardService := service.NewCardService(postgresRepository)
+	authorizationAttemptService := service.NewAuthorizationAttemptService(postgresRepository)
 
 	userHandler := handler.NewUserHandler(userService)
 	auditLogHandler := handler.NewAuditLogHandler(auditLogService)
@@ -121,6 +122,7 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	roleHandler := handler.NewRoleHandler(roleService)
 	customerHandler := handler.NewCustomerHandler(customerService)
 	cardHandler := handler.NewCardHandler(cardService)
+	authorizationAttemptHandler := handler.NewAuthorizationAttemptHandler(authorizationAttemptService)
 
 	router.POST("/users/authorize", userHandler.AuthorizeUser)
 	router.POST("/users", userHandler.CreateUser)
@@ -148,6 +150,9 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	router.GET("/cards/:id", cardHandler.GetCard)
 	router.PUT("/cards/:id", cardHandler.UpdateCard)
 	router.DELETE("/cards/:id", cardHandler.DeleteCard)
+
+	router.POST("/authorization-attempts", authorizationAttemptHandler.CreateAuthorizationAttempt)
+	router.GET("/authorization-attempts", authorizationAttemptHandler.ListAuthorizationAttempts)
 
 	return router
 }
