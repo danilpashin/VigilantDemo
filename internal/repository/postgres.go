@@ -34,6 +34,23 @@ func (r *Repository) GetUser(ctx context.Context, id int) (*models.User, error) 
 	return &user, nil
 }
 
+func (r *Repository) GetUserRoleName(ctx context.Context, id int) (string, error) {
+	var roleName string
+	err := r.db.WithContext(ctx).
+		Table("roles").
+		Select("roles.name").
+		Joins("JOIN users ON users.role_id = roles.id").
+		Where("users.id = ?", id).
+		Scan(&roleName).Error
+	if err != nil {
+		return "", err
+	}
+	if roleName == "" {
+		return "", gorm.ErrRecordNotFound
+	}
+	return roleName, nil
+}
+
 func (r *Repository) GetUserByLogin(ctx context.Context, login string) (*models.User, error) {
 	var user models.User
 	if err := r.db.WithContext(ctx).Where("login = ?", login).First(&user).Error; err != nil {

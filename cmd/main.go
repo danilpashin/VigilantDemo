@@ -46,6 +46,9 @@ func run() error {
 	if handled {
 		return nil
 	}
+	if err := auth.ValidateSigningKey(); err != nil {
+		return fmt.Errorf("invalid JWT_KEY configuration: %w", err)
+	}
 
 	databaseURL, err := getDatabaseURL()
 	if err != nil {
@@ -104,12 +107,12 @@ func runApp(databaseURL string) error {
 
 func newRouter(db *gorm.DB) *gin.Engine {
 	router := gin.New()
-	router.Use(corsMiddleware(), gin.Logger(), gin.Recovery(), bearerAuthMiddleware())
+	postgresRepository := repository.NewRepository(db)
+	auditLogService := service.NewAuditLogService(postgresRepository)
+	router.Use(corsMiddleware(), gin.Logger(), auditLogMiddleware(auditLogService), gin.Recovery(), roleAccessMiddleware(postgresRepository))
 	router.GET("/health", healthCheck(db))
 
-	postgresRepository := repository.NewRepository(db)
 	userService := service.NewUserService(postgresRepository)
-	auditLogService := service.NewAuditLogService(postgresRepository)
 	rulesetService := service.NewRulesetService(postgresRepository)
 	roleService := service.NewRoleService(postgresRepository)
 	customerService := service.NewCustomerService(postgresRepository)
@@ -155,35 +158,6 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	router.GET("/authorization-attempts", authorizationAttemptHandler.ListAuthorizationAttempts)
 
 	return router
-}
-
-func bearerAuthMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if c.Request.URL.Path == "/health" ||
-			c.Request.URL.Path == "/users/authorize" ||
-			(c.Request.URL.Path == "/users" && c.Request.Method == http.MethodPost) {
-			c.Next()
-			return
-		}
-
-		const prefix = "Bearer "
-		header := c.GetHeader("Authorization")
-		if !strings.HasPrefix(header, prefix) {
-			respondUnauthorized(c)
-			return
-		}
-		userID, err := auth.ValidateToken(strings.TrimSpace(strings.TrimPrefix(header, prefix)))
-		if err != nil {
-			respondUnauthorized(c)
-			return
-		}
-		c.Set("userID", userID)
-		c.Next()
-	}
-}
-
-func respondUnauthorized(c *gin.Context) {
-	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid bearer token"})
 }
 
 func corsMiddleware() gin.HandlerFunc {

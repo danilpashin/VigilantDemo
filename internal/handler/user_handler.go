@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"vigilant/internal/auth"
 	"vigilant/internal/domain"
 	"vigilant/internal/models"
 	"vigilant/internal/service"
@@ -35,6 +36,12 @@ func (h *UserHandler) AuthorizeUser(c *gin.Context) {
 		respondWithError(c, http.StatusInternalServerError, "could not authorize user")
 		return
 	}
+	userID, err := auth.ValidateToken(token)
+	if err != nil {
+		respondWithError(c, http.StatusInternalServerError, "could not resolve authorized user")
+		return
+	}
+	c.Set("userID", userID)
 	c.JSON(http.StatusOK, gin.H{"token": token, "token_type": "Bearer"})
 }
 

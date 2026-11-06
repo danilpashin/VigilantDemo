@@ -10,6 +10,7 @@ type UserRepository interface {
 	CreateUser(ctx context.Context, user *models.User) error
 	ListUsers(ctx context.Context) ([]models.User, error)
 	GetUser(ctx context.Context, id int) (*models.User, error)
+	GetUserRoleName(ctx context.Context, id int) (string, error)
 	GetUserByLogin(ctx context.Context, login string) (*models.User, error)
 	UpdateUser(ctx context.Context, id int, user *models.User) error
 	DeleteUser(ctx context.Context, id int) error
