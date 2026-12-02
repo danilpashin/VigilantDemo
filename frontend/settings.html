@@ -22,31 +22,145 @@
   </header>
   <main>
     <h2>Настройки</h2>
+    <p id="profile-status" role="status" aria-live="polite">Загрузка профиля…</p>
     <form id="settings-form">
       <fieldset>
         <legend>Профиль пользователя</legend>
-        <p><label for="name">Имя</label><br><input id="name" name="name" type="text" value="Администратор" minlength="2" maxlength="120" required readonly></p>
-        <p><label for="login">Логин</label><br><input id="login" name="login" type="text" value="admin" minlength="3" maxlength="100" autocomplete="username" required readonly></p>
-        <p><label for="role-id">ID роли</label><br><input id="role-id" name="role_id" type="number" value="1" min="1" readonly></p>
+        <p><label for="name">Имя</label><br><input id="name" name="name" type="text" minlength="2" maxlength="120" required readonly></p>
+        <p><label for="login">Логин</label><br><input id="login" name="login" type="text" minlength="3" maxlength="100" autocomplete="username" required readonly></p>
+        <p><label for="role-id">ID роли</label><br><input id="role-id" name="role_id" type="number" min="1" readonly></p>
       </fieldset>
-      <button id="edit-button" type="button">Редактировать</button>
+      <fieldset id="password-fields" hidden>
+        <legend>Смена пароля (необязательно)</legend>
+        <p><label for="current-password">Текущий пароль</label><br><input id="current-password" type="password" autocomplete="current-password"></p>
+        <p><label for="new-password">Новый пароль</label><br><input id="new-password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></p>
+        <p><label for="confirm-password">Повторите новый пароль</label><br><input id="confirm-password" type="password" minlength="8" maxlength="72" autocomplete="new-password"></p>
+        <p>Для смены пароля подтвердите текущий; новый пароль должен содержать не менее 8 символов.</p>
+      </fieldset>
+      <button id="edit-button" type="button" disabled>Редактировать</button>
       <button id="save-button" type="submit" hidden>Сохранить</button>
       <button id="cancel-button" type="button" hidden>Отменить</button>
       <output id="result" aria-live="polite"></output>
     </form>
-    <section aria-labelledby="error-info">
-      <h3 id="error-info">Сообщения об ошибках</h3>
-      <p>После подключения к серверу ошибки будут отображаться здесь. Сейчас примеры показаны для демонстрации.</p>
-      <details>
-        <summary>Посмотреть примеры ошибок</summary>
-        <ul>
-          <li><strong>Отсутствует обязательное поле:</strong> укажите имя и логин.</li>
-          <li><strong>Неверные данные:</strong> проверьте формат введённых значений.</li>
-          <li><strong>Нарушение уникальности:</strong> такой логин уже используется.</li>
-          <li><strong>Ошибка подключения к БД:</strong> изменения не удалось загрузить или сохранить.</li>
-        </ul>
-      </details>
-    </section>
+    <script>
+      const form = document.getElementById('settings-form');
+      const nameInput = document.getElementById('name');
+      const loginInput = document.getElementById('login');
+      const roleIDInput = document.getElementById('role-id');
+      const editButton = document.getElementById('edit-button');
+      const saveButton = document.getElementById('save-button');
+      const cancelButton = document.getElementById('cancel-button');
+      const passwordFields = document.getElementById('password-fields');
+      const result = document.getElementById('result');
+      const profileStatus = document.getElementById('profile-status');
+      let currentProfile = null;
+
+      function authHeaders(headers = {}) {
+        const token = localStorage.getItem('vigilant_token');
+        return { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      }
+
+      async function responseBody(response) {
+        try { return await response.json(); } catch { return {}; }
+      }
+
+      async function loadProfile() {
+        const token = localStorage.getItem('vigilant_token');
+        if (!token) {
+          profileStatus.textContent = 'Сначала войдите в систему.';
+          return;
+        }
+        profileStatus.textContent = 'Загрузка профиля…';
+        try {
+          const response = await fetch('http://localhost:8080/profile', { headers: authHeaders() });
+          const profile = await responseBody(response);
+          if (!response.ok) throw new Error(profile.error || `Сервер вернул ошибку ${response.status}.`);
+          currentProfile = profile;
+          nameInput.value = profile.name || '';
+          loginInput.value = profile.login || '';
+          roleIDInput.value = profile.role_id || '';
+          editButton.disabled = false;
+          profileStatus.textContent = 'Профиль загружен из учётной записи.';
+        } catch (error) {
+          profileStatus.textContent = `Не удалось загрузить профиль: ${error.message}`;
+          editButton.disabled = true;
+        }
+      }
+
+      function setEditing(editing) {
+        nameInput.readOnly = !editing;
+        loginInput.readOnly = !editing;
+        editButton.hidden = editing;
+        saveButton.hidden = !editing;
+        cancelButton.hidden = !editing;
+        passwordFields.hidden = !editing;
+        editButton.disabled = editing || !currentProfile;
+      }
+
+      function clearPasswordFields() {
+        document.getElementById('current-password').value = '';
+        document.getElementById('new-password').value = '';
+        document.getElementById('confirm-password').value = '';
+      }
+
+      editButton.addEventListener('click', () => {
+        result.textContent = '';
+        setEditing(true);
+      });
+
+      cancelButton.addEventListener('click', () => {
+        if (currentProfile) {
+          nameInput.value = currentProfile.name || '';
+          loginInput.value = currentProfile.login || '';
+          roleIDInput.value = currentProfile.role_id || '';
+        }
+        clearPasswordFields();
+        setEditing(false);
+        result.textContent = 'Изменения отменены.';
+      });
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        result.textContent = '';
+        const currentPassword = document.getElementById('current-password').value;
+        const newPassword = document.getElementById('new-password').value;
+        const confirmPassword = document.getElementById('confirm-password').value;
+        if (newPassword && newPassword !== confirmPassword) {
+          result.textContent = 'Новый пароль и подтверждение не совпадают.';
+          return;
+        }
+        if (newPassword && !currentPassword) {
+          result.textContent = 'Для смены пароля укажите текущий пароль.';
+          return;
+        }
+
+        saveButton.disabled = true;
+        try {
+          const response = await fetch('http://localhost:8080/profile', {
+            method: 'PUT',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              name: nameInput.value.trim(),
+              login: loginInput.value.trim(),
+              current_password: currentPassword,
+              new_password: newPassword
+            })
+          });
+          const body = await responseBody(response);
+          if (!response.ok) throw new Error(body.error || `Сервер вернул ошибку ${response.status}.`);
+          clearPasswordFields();
+          await loadProfile();
+          setEditing(false);
+          result.textContent = 'Профиль успешно сохранён.';
+        } catch (error) {
+          result.textContent = `Не удалось сохранить профиль: ${error.message}`;
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+
+      loadProfile();
+    </script>
   </main>
 </body>
 </html>

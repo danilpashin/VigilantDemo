@@ -61,11 +61,17 @@ func roleAccessMiddleware(users repository.UserRepository) gin.HandlerFunc {
 }
 
 func roleCanAccess(roleName, method, route string) bool {
+	if route == "/profile" && (method == http.MethodGet || method == http.MethodPut) {
+		return true
+	}
 	permissions := map[string]map[string]bool{
 		roleExternalPaymentSystem: {
+			"GET /dashboard/summary":       true,
 			"POST /authorization-attempts": true,
+			"POST /antifraud/evaluate":     true,
 		},
 		roleFraudSpecialist: {
+			"GET /dashboard/summary":      true,
 			"GET /customers":              true,
 			"GET /customers/:id":          true,
 			"GET /cards":                  true,
@@ -73,8 +79,10 @@ func roleCanAccess(roleName, method, route string) bool {
 			"GET /authorization-attempts": true,
 			"PUT /customers/:id":          true,
 			"PUT /cards/:id":              true,
+			"POST /antifraud/evaluate":    true,
 		},
 		roleSystemAdministrator: {
+			"GET /dashboard/summary":      true,
 			"GET /users":                  true,
 			"GET /users/:id":              true,
 			"GET /audit-logs":             true,
@@ -93,12 +101,16 @@ func roleCanAccess(roleName, method, route string) bool {
 			"DELETE /users/:id":           true,
 			"DELETE /customers/:id":       true,
 			"DELETE /cards/:id":           true,
+			"POST /antifraud/evaluate":    true,
 		},
 		roleRulesetSpecialist: {
-			"GET /rulesets":  true,
-			"POST /rulesets": true,
+			"GET /dashboard/summary":   true,
+			"GET /rulesets":            true,
+			"POST /rulesets":           true,
+			"POST /antifraud/evaluate": true,
 		},
 		roleAuditor: {
+			"GET /dashboard/summary":      true,
 			"GET /users":                  true,
 			"GET /users/:id":              true,
 			"GET /audit-logs":             true,

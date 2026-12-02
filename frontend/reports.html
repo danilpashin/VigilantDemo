@@ -22,31 +22,476 @@
   </header>
   <main>
     <h2>Отчёты</h2>
-    <form action="reports.html" method="get">
-      <p><label for="period">Период</label><br>
-        <select id="period" name="period" required>
-          <option value="">Выберите период</option>
-          <option value="day">Сегодня</option>
-          <option value="week">Последние 7 дней</option>
-          <option value="month">Последние 30 дней</option>
-        </select>
-      </p>
-      <p><label for="report-type">Тип отчёта</label><br>
-        <select id="report-type" name="type" required>
-          <option value="">Выберите тип</option>
-          <option value="transactions">Проверенные операции</option>
-          <option value="alerts">Срабатывания правил</option>
-          <option value="customers">Клиенты высокого риска</option>
-        </select>
-      </p>
-      <button type="submit">Сформировать</button>
+    <p>Отчёты строятся по попыткам авторизации и карточкам клиентов, уже сохранённым в системе.</p>
+
+    <form id="report-form" class="report-filters">
+      <div class="report-filter-grid">
+        <p>
+          <label for="period">Период</label><br>
+          <select id="period" name="period">
+            <option value="day">Сегодня</option>
+            <option value="week" selected>Последние 7 дней</option>
+            <option value="month">Последние 30 дней</option>
+            <option value="custom">Выбрать даты</option>
+          </select>
+        </p>
+        <p>
+          <label for="report-type">Отчёт</label><br>
+          <select id="report-type" name="type">
+            <option value="summary">Сводка по операциям</option>
+            <option value="large">Крупные операции</option>
+            <option value="velocity">Частые попытки по карте</option>
+            <option value="customers">Активность клиентов</option>
+          </select>
+        </p>
+      </div>
+      <div id="custom-range" class="report-filter-grid" hidden>
+        <p>
+          <label for="date-from">С даты</label><br>
+          <input id="date-from" name="from" type="date">
+        </p>
+        <p>
+          <label for="date-to">По дату включительно</label><br>
+          <input id="date-to" name="to" type="date">
+        </p>
+      </div>
+      <button type="submit">Сформировать отчёт</button>
+      <button id="demo-report" type="button">Показать пример отчёта</button>
     </form>
-    <h3>Сводка</h3>
-    <ul>
-      <li>Проверено операций: 1 284</li>
-      <li>Срабатываний правил: 37</li>
-      <li>Операций на проверке: 8</li>
-    </ul>
+
+    <p id="reports-status" role="status" aria-live="polite">Загрузка данных для отчётов…</p>
+    <section class="report-kpis" aria-label="Ключевые показатели">
+      <article><span>Попыток за период - </span><strong id="kpi-attempts">—</strong></article>
+      <article><span>Сумма в RUB - </span><strong id="kpi-rub-total">—</strong></article>
+      <article><span>Крупных операций от 100 000 ₽ - </span><strong id="kpi-large">—</strong></article>
+      <article><span>Инцидентов частоты - </span><strong id="kpi-velocity">—</strong></article>
+    </section>
+
+    <section aria-labelledby="report-title">
+      <h3 id="report-title">Сводка по операциям</h3>
+      <p id="report-description" class="report-note"></p>
+      <div class="report-table-wrap">
+        <table>
+          <thead id="report-head"></thead>
+          <tbody id="report-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <script>
+      const API_BASE = "http://localhost:8080";
+      const REVIEW_AMOUNT_KOPECKS = 10_000_000n;
+      const BLOCK_AMOUNT_KOPECKS = 50_000_000n;
+      const VELOCITY_LIMIT = 5;
+      const VELOCITY_WINDOW_MS = 10 * 60 * 1000;
+
+      const form = document.getElementById("report-form");
+      const periodSelect = document.getElementById("period");
+      const typeSelect = document.getElementById("report-type");
+      const customRange = document.getElementById("custom-range");
+      const fromInput = document.getElementById("date-from");
+      const toInput = document.getElementById("date-to");
+      const statusText = document.getElementById("reports-status");
+      const reportTitle = document.getElementById("report-title");
+      const reportDescription = document.getElementById("report-description");
+      const reportHead = document.getElementById("report-head");
+      const reportBody = document.getElementById("report-body");
+
+      let attempts = [];
+      let customers = [];
+      let customersAvailable = false;
+      let realAttempts = null;
+      let realCustomers = [];
+      let realCustomersAvailable = false;
+      let demoMode = false;
+      let loadError = "";
+      let exportData = null;
+
+      function authHeaders() {
+        const token = localStorage.getItem("vigilant_token");
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      }
+
+      async function fetchList(path) {
+        const response = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
+        if (!response.ok) throw new Error(`Сервер вернул ошибку ${response.status}`);
+        const body = await response.json();
+        if (body == null) return [];
+        if (!Array.isArray(body)) throw new Error("Сервер вернул некорректный список данных");
+        return body;
+      }
+
+      function localDateValue(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+
+      function parseLocalDate(value) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+        if (!match) return null;
+        const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return null;
+        return date;
+      }
+
+      function getDateRange() {
+        const now = new Date();
+        let start;
+        let end;
+        if (periodSelect.value === "custom") {
+          start = parseLocalDate(fromInput.value);
+          const lastDay = parseLocalDate(toInput.value);
+          if (!start || !lastDay) throw new Error("Укажите корректные даты начала и окончания периода.");
+          if (start > lastDay) throw new Error("Дата начала периода не может быть позже даты окончания.");
+          end = new Date(lastDay);
+          end.setDate(end.getDate() + 1);
+        } else {
+          const days = periodSelect.value === "day" ? 1 : periodSelect.value === "month" ? 30 : 7;
+          end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+          start = new Date(end);
+          start.setDate(start.getDate() - days);
+        }
+        return { start, end, label: `${localDateValue(start)} — ${localDateValue(new Date(end.getTime() - 1))}` };
+      }
+
+      function occurredAt(attempt) {
+        const value = new Date(attempt.occurred_at);
+        return Number.isNaN(value.getTime()) ? null : value;
+      }
+
+      function withinRange(attempt, range) {
+        const date = occurredAt(attempt);
+        return date !== null && date >= range.start && date < range.end;
+      }
+
+      function minorUnits(value) {
+        if (typeof value === "string" && /^-?\d+$/.test(value)) return BigInt(value);
+        if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
+        return null;
+      }
+
+      function formatMoney(minor, currency) {
+        if (minor === null || !currency) return "—";
+        const negative = minor < 0n;
+        const absolute = negative ? -minor : minor;
+        const whole = (absolute / 100n).toLocaleString("ru-RU");
+        const fraction = String(absolute % 100n).padStart(2, "0");
+        const suffix = currency === "RUB" ? "₽" : currency;
+        return `${negative ? "−" : ""}${whole},${fraction} ${suffix}`;
+      }
+
+      function formatDateTime(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "—";
+        return new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short" }).format(date);
+      }
+
+      function filteredAttempts(range) {
+        return attempts.filter((attempt) => withinRange(attempt, range));
+      }
+
+      function computeVelocityIncidents(range) {
+        const byCard = new Map();
+        for (const attempt of attempts) {
+          const date = occurredAt(attempt);
+          if (!date || !attempt.card_id) continue;
+          if (!byCard.has(attempt.card_id)) byCard.set(attempt.card_id, []);
+          byCard.get(attempt.card_id).push({ attempt, date });
+        }
+
+        const incidents = [];
+        for (const [cardId, records] of byCard) {
+          records.sort((left, right) => left.date - right.date);
+          let first = 0;
+          let lastIncidentAt = -Infinity;
+          for (let current = 0; current < records.length; current += 1) {
+            while (records[current].date - records[first].date > VELOCITY_WINDOW_MS) first += 1;
+            const eventTime = records[current].date.getTime();
+            if (current - first + 1 < VELOCITY_LIMIT || eventTime - lastIncidentAt <= VELOCITY_WINDOW_MS) continue;
+            lastIncidentAt = eventTime;
+            if (eventTime >= range.start.getTime() && eventTime < range.end.getTime()) {
+              incidents.push({
+                cardId,
+                customerId: records[current].attempt.customer_id,
+                start: records[first].date,
+                end: records[current].date,
+                count: current - first + 1
+              });
+            }
+          }
+        }
+        return incidents.sort((left, right) => right.end - left.end);
+      }
+
+      function setKPI(id, value) {
+        document.getElementById(id).textContent = value;
+      }
+
+      function updateKpis(records, velocityIncidents) {
+        let rubleTotal = 0n;
+        let largeCount = 0;
+        for (const attempt of records) {
+          if (attempt.currency !== "RUB") continue;
+          const amount = minorUnits(attempt.amount_minor);
+          if (amount === null) continue;
+          rubleTotal += amount;
+          if (amount >= REVIEW_AMOUNT_KOPECKS) largeCount += 1;
+        }
+        setKPI("kpi-attempts", new Intl.NumberFormat("ru-RU").format(records.length));
+        setKPI("kpi-rub-total", formatMoney(rubleTotal, "RUB"));
+        setKPI("kpi-large", new Intl.NumberFormat("ru-RU").format(largeCount));
+        setKPI("kpi-velocity", new Intl.NumberFormat("ru-RU").format(velocityIncidents.length));
+      }
+
+      function renderTable(headers, rows) {
+        reportHead.replaceChildren();
+        reportBody.replaceChildren();
+        const headerRow = document.createElement("tr");
+        for (const header of headers) {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = header;
+          headerRow.appendChild(cell);
+        }
+        reportHead.appendChild(headerRow);
+
+        if (rows.length === 0) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = Math.max(headers.length, 1);
+          cell.textContent = "За выбранный период данных нет.";
+          row.appendChild(cell);
+          reportBody.appendChild(row);
+        } else {
+          for (const values of rows) {
+            const row = document.createElement("tr");
+            for (const value of values) {
+              const cell = document.createElement("td");
+              cell.textContent = value == null || value === "" ? "—" : String(value);
+              row.appendChild(cell);
+            }
+            reportBody.appendChild(row);
+          }
+        }
+        exportData = { headers, rows };
+        exportButton.disabled = rows.length === 0;
+      }
+
+      function renderSummary(records) {
+        reportTitle.textContent = "Сводка по операциям";
+        reportDescription.textContent = "Попытки группируются по валютам; суммы разных валют не складываются.";
+        const currencies = new Map();
+        for (const attempt of records) {
+          const currency = /^[A-Z]{3}$/.test(attempt.currency || "") ? attempt.currency : "НЕИЗВ.";
+          if (!currencies.has(currency)) currencies.set(currency, { count: 0, total: 0n, amountCount: 0 });
+          const aggregate = currencies.get(currency);
+          aggregate.count += 1;
+          const amount = minorUnits(attempt.amount_minor);
+          if (amount !== null) {
+            aggregate.total += amount;
+            aggregate.amountCount += 1;
+          }
+        }
+        const headers = ["Валюта", "Попыток", "Сумма", "Средняя сумма"];
+        const rows = [...currencies.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([currency, item]) => {
+          const average = item.amountCount ? item.total / BigInt(item.amountCount) : null;
+          return [currency, item.count, formatMoney(item.total, currency), formatMoney(average, currency)];
+        });
+        renderTable(headers, rows);
+      }
+
+      function renderLarge(records) {
+        reportTitle.textContent = "Крупные операции";
+        reportDescription.textContent = "Пороговые сигналы, а не сохранённые решения антифрод-ядра: крупная — от 100 000 ₽, критическая — от 500 000 ₽.";
+        const qualifying = records.filter((attempt) => {
+          const amount = minorUnits(attempt.amount_minor);
+          return attempt.currency === "RUB" && amount !== null && amount >= REVIEW_AMOUNT_KOPECKS;
+        }).sort((left, right) => {
+          const difference = minorUnits(right.amount_minor) - minorUnits(left.amount_minor);
+          return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+        });
+        const headers = ["Время", "Уровень сигнала", "Сумма", "Клиент", "Карта", "Торговая точка"];
+        const rows = qualifying.map((attempt) => {
+          const amount = minorUnits(attempt.amount_minor);
+          return [
+            formatDateTime(attempt.occurred_at),
+            amount >= BLOCK_AMOUNT_KOPECKS ? "Критическая" : "Крупная",
+            formatMoney(amount, "RUB"), attempt.customer_id, attempt.card_id, attempt.merchant_id
+          ];
+        });
+        renderTable(headers, rows);
+      }
+
+      function renderVelocity(incidents) {
+        reportTitle.textContent = "Частые попытки по карте";
+        reportDescription.textContent = `Расчётный сигнал: не менее ${VELOCITY_LIMIT} попыток по одной карте в скользящем окне ${VELOCITY_WINDOW_MS / 60_000} минут. Сигнал рассчитан по истории; это не сохранённый вердикт.`;
+        const headers = ["Время срабатывания", "Начало окна", "Попыток", "Клиент", "Карта"];
+        const rows = incidents.map((incident) => [
+          formatDateTime(incident.end), formatDateTime(incident.start), incident.count,
+          incident.customerId, incident.cardId
+        ]);
+        renderTable(headers, rows);
+      }
+
+      function renderCustomers(records) {
+        reportTitle.textContent = "Активность клиентов";
+        if (!customersAvailable) {
+          reportDescription.textContent = "Список клиентов недоступен. Проверьте API клиентов и попробуйте сформировать отчёт повторно.";
+          renderTable(["Клиент", "Статус", "Страна", "Попыток", "Сумма RUB"], []);
+          return;
+        }
+        reportDescription.textContent = "Сводка показывает количество попыток и сумму в RUB; статусы RESTRICTED/CLOSED отображаются как зарегистрированные статусы, а не как оценка риска.";
+        const activity = new Map();
+        for (const attempt of records) {
+          const customerId = attempt.customer_id;
+          if (!customerId) continue;
+          if (!activity.has(customerId)) activity.set(customerId, { count: 0, rubles: 0n });
+          const item = activity.get(customerId);
+          item.count += 1;
+          if (attempt.currency === "RUB") {
+            const amount = minorUnits(attempt.amount_minor);
+            if (amount !== null) {
+              item.rubles += amount;
+            }
+          }
+        }
+        const headers = ["Клиент", "Статус", "Страна", "Попыток", "Сумма RUB"];
+        const rows = customers.map((customer) => {
+          const item = activity.get(customer.id) || { count: 0, rubles: 0n };
+          return [customer.id, customer.status, customer.home_country, item.count, formatMoney(item.rubles, "RUB")];
+        }).sort((left, right) => Number(right[3]) - Number(left[3])).slice(0, 100);
+        renderTable(headers, rows);
+      }
+
+      function renderReport() {
+        let range;
+        try {
+          range = getDateRange();
+        } catch (error) {
+          statusText.textContent = error.message;
+          exportData = null;
+          exportButton.disabled = true;
+          reportTitle.textContent = "Параметры отчёта";
+          reportDescription.textContent = "Исправьте период и сформируйте отчёт повторно.";
+          setKPI("kpi-attempts", "—");
+          setKPI("kpi-rub-total", "—");
+          setKPI("kpi-large", "—");
+          setKPI("kpi-velocity", "—");
+          reportHead.replaceChildren();
+          reportBody.replaceChildren();
+          return;
+        }
+        const records = filteredAttempts(range);
+        const incidents = computeVelocityIncidents(range);
+        updateKpis(records, incidents);
+        statusText.textContent = records.length
+          ? `Период: ${range.label}. Попыток загружено: ${records.length}.`
+          : `За период ${range.label} в базе нет попыток авторизации. Зарегистрируйте операции или откройте пример отчёта.`;
+        switch (typeSelect.value) {
+          case "large": renderLarge(records); break;
+          case "velocity": renderVelocity(incidents); break;
+          case "customers": renderCustomers(records); break;
+          default: renderSummary(records);
+        }
+        if (demoMode) {
+          reportDescription.textContent = `ДЕМО-ПРИМЕР — синтетические данные, не из базы банка. ${reportDescription.textContent}`;
+          statusText.textContent = `Сформирован демонстрационный отчёт за период ${range.label}; данные не записываются в базу.`;
+        }
+      }
+
+      function showDemoReport() {
+        let range;
+        try {
+          range = getDateRange();
+        } catch (error) {
+          statusText.textContent = error.message;
+          return;
+        }
+
+        const minAnchor = range.start.getTime() + 8 * 60 * 1000;
+        const maxAnchor = range.end.getTime() - 1000;
+        const anchor = new Date(Math.max(minAnchor, Math.min(Date.now(), maxAnchor)));
+        const offsetsMinutes = [-8, -6, -4, -2, 0];
+        const amountsKopecks = [15_000, 25_000, 9_000, 12_000_000, 52_000_000];
+        attempts = offsetsMinutes.map((offset, index) => ({
+          id: `DEMO-TX-${String(index + 1).padStart(3, "0")}`,
+          customer_id: "DEMO-CUSTOMER-001",
+          card_id: "DEMO-CARD-001",
+          merchant_id: "DEMO-MERCHANT-001",
+          occurred_at: new Date(anchor.getTime() + offset * 60 * 1000).toISOString(),
+          amount_minor: String(amountsKopecks[index]),
+          currency: "RUB"
+        }));
+        customers = [
+          { id: "DEMO-CUSTOMER-001", status: "ACTIVE", home_country: "RU", home_city: "Казань" },
+          { id: "DEMO-CUSTOMER-002", status: "RESTRICTED", home_country: "RU", home_city: "Самара" }
+        ];
+        customersAvailable = true;
+        demoMode = true;
+        renderReport();
+      }
+
+      periodSelect.addEventListener("change", () => {
+        customRange.hidden = periodSelect.value !== "custom";
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        demoMode = false;
+        if (realAttempts === null) {
+          statusText.textContent = loadError || "Реальные данные пока недоступны. Нажмите «Показать пример отчёта», чтобы посмотреть формат.";
+          reportDescription.textContent = "Данные банка не загружены. Пример отчёта не относится к реальным операциям.";
+          setKPI("kpi-attempts", "—");
+          setKPI("kpi-rub-total", "—");
+          setKPI("kpi-large", "—");
+          setKPI("kpi-velocity", "—");
+          reportHead.replaceChildren();
+          reportBody.replaceChildren();
+          exportData = null;
+          exportButton.disabled = true;
+          return;
+        }
+        attempts = realAttempts;
+        customers = realCustomers;
+        customersAvailable = realCustomersAvailable;
+        renderReport();
+      });
+      document.getElementById("demo-report").addEventListener("click", showDemoReport);
+
+      async function loadReportData() {
+        const [attemptResult, customerResult] = await Promise.allSettled([
+          fetchList("/authorization-attempts"),
+          fetchList("/customers")
+        ]);
+        if (attemptResult.status === "rejected") {
+          loadError = `Не удалось загрузить попытки авторизации: ${attemptResult.reason.message}`;
+          statusText.textContent = `${loadError}. Проверьте, что API запущен и пользователь вошёл в систему.`;
+          reportDescription.textContent = "Отчёт не сформирован.";
+          renderTable(["Статус"], [["Недоступно"]]);
+          exportData = null;
+          exportButton.disabled = true;
+          return;
+        }
+        realAttempts = attemptResult.value;
+        realCustomersAvailable = customerResult.status === "fulfilled";
+        realCustomers = realCustomersAvailable ? customerResult.value : [];
+        loadError = "";
+        attempts = realAttempts;
+        customersAvailable = realCustomersAvailable;
+        customers = realCustomers;
+        const initialStart = new Date();
+        initialStart.setDate(initialStart.getDate() - 6);
+        fromInput.value = localDateValue(initialStart);
+        toInput.value = localDateValue(new Date());
+        renderReport();
+        if (!customersAvailable) {
+          statusText.textContent += " Данные клиентов не загружены; остальные отчёты доступны.";
+        }
+      }
+
+      loadReportData();
+    </script>
   </main>
 </body>
 </html>

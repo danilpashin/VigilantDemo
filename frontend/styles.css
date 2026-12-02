@@ -179,6 +179,56 @@ th {
   background: #e8eef6;
 }
 
+.report-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.report-filter-grid[hidden] {
+  display: none;
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.report-kpis article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.report-kpis article span {
+  color: #526174;
+  font-size: 0.9rem;
+}
+
+.report-kpis article strong {
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+.report-note {
+  color: #526174;
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+}
+
+.report-table-wrap table {
+  min-width: 640px;
+}
+
 @media (max-width: 640px) {
   header,
   main {

@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
+	"vigilant/internal/antifraud"
 	"vigilant/internal/domain"
 	"vigilant/internal/models"
 	"vigilant/internal/service"
@@ -28,6 +30,10 @@ func (h *RulesetHandler) CreateRuleset(c *gin.Context) {
 		DeactivatedAt: request.DeactivatedAt,
 	}
 	if err := h.rulesets.CreateRuleset(c.Request.Context(), ruleset); err != nil {
+		if errors.Is(err, antifraud.ErrInvalidConfig) {
+			respondWithError(c, http.StatusBadRequest, err.Error())
+			return
+		}
 		respondWithError(c, http.StatusInternalServerError, "could not create ruleset")
 		return
 	}
@@ -41,4 +47,22 @@ func (h *RulesetHandler) ListRulesets(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, rulesets)
+}
+
+func (h *RulesetHandler) Evaluate(c *gin.Context) {
+	var request domain.AntifraudEvaluateDTO
+	if err := c.ShouldBindJSON(&request); err != nil {
+		respondWithError(c, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	version, decision, err := h.rulesets.Evaluate(c.Request.Context(), request.Transaction, request.Context)
+	if err != nil {
+		if errors.Is(err, antifraud.ErrInvalidTransaction) || errors.Is(err, antifraud.ErrCurrencyMismatch) {
+			respondWithError(c, http.StatusBadRequest, err.Error())
+			return
+		}
+		respondWithError(c, http.StatusServiceUnavailable, "could not evaluate transaction using the active ruleset")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ruleset_version": version, "decision": decision})
 }

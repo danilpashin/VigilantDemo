@@ -114,6 +114,7 @@ func newRouter(db *gorm.DB) *gin.Engine {
 
 	userService := service.NewUserService(postgresRepository)
 	rulesetService := service.NewRulesetService(postgresRepository)
+	dashboardService := service.NewDashboardService(postgresRepository)
 	roleService := service.NewRoleService(postgresRepository)
 	customerService := service.NewCustomerService(postgresRepository)
 	cardService := service.NewCardService(postgresRepository)
@@ -122,12 +123,15 @@ func newRouter(db *gorm.DB) *gin.Engine {
 	userHandler := handler.NewUserHandler(userService)
 	auditLogHandler := handler.NewAuditLogHandler(auditLogService)
 	rulesetHandler := handler.NewRulesetHandler(rulesetService)
+	dashboardHandler := handler.NewDashboardHandler(dashboardService)
 	roleHandler := handler.NewRoleHandler(roleService)
 	customerHandler := handler.NewCustomerHandler(customerService)
 	cardHandler := handler.NewCardHandler(cardService)
 	authorizationAttemptHandler := handler.NewAuthorizationAttemptHandler(authorizationAttemptService)
 
 	router.POST("/users/authorize", userHandler.AuthorizeUser)
+	router.GET("/profile", userHandler.GetProfile)
+	router.PUT("/profile", userHandler.UpdateProfile)
 	router.POST("/users", userHandler.CreateUser)
 	router.GET("/users", userHandler.ListUsers)
 	router.GET("/users/:id", userHandler.GetUser)
@@ -139,6 +143,8 @@ func newRouter(db *gorm.DB) *gin.Engine {
 
 	router.POST("/rulesets", rulesetHandler.CreateRuleset)
 	router.GET("/rulesets", rulesetHandler.ListRulesets)
+	router.POST("/antifraud/evaluate", rulesetHandler.Evaluate)
+	router.GET("/dashboard/summary", dashboardHandler.GetSummary)
 
 	router.GET("/roles", roleHandler.ListRoles)
 

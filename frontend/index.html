@@ -24,11 +24,45 @@
     <h2>Главная страница</h2>
     <p>Обзор состояния антифрод-системы.</p>
     <ul>
-      <li><a href="customers.html">Клиенты: 128</a></li>
-      <li><a href="audit-logs.html">Действия за сегодня: 42</a></li>
-      <li><a href="ruleset.html">Активный набор правил: версия 3</a></li>
+      <li><a href="customers.html">Клиенты: <strong id="customers-count">Загрузка…</strong></a></li>
+      <li><a href="audit-logs.html">Действия за сегодня: <strong id="actions-count">Загрузка…</strong></a></li>
+      <li><a href="ruleset.html">Активный набор правил: версия <strong id="ruleset-version">Загрузка…</strong></a></li>
       <li><a href="reports.html">Открыть отчёты</a></li>
     </ul>
+    <p id="dashboard-status" role="status" aria-live="polite"></p>
+    <script>
+      async function loadDashboardSummary() {
+        const status = document.getElementById('dashboard-status');
+        const token = localStorage.getItem('vigilant_token');
+        if (!token) {
+          status.textContent = 'Войдите в систему, чтобы загрузить актуальные показатели.';
+          return;
+        }
+
+        try {
+          const response = await fetch('http://localhost:8080/dashboard/summary', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const summary = await response.json();
+          if (!response.ok) {
+            throw new Error(summary.error || `Сервер вернул ошибку ${response.status}.`);
+          }
+
+          const numberFormat = new Intl.NumberFormat('ru-RU');
+          document.getElementById('customers-count').textContent = numberFormat.format(summary.customers_total);
+          document.getElementById('actions-count').textContent = numberFormat.format(summary.actions_today);
+          document.getElementById('ruleset-version').textContent = summary.active_ruleset_version ?? '—';
+          status.textContent = 'Показатели загружены из базы данных.';
+        } catch (error) {
+          document.getElementById('customers-count').textContent = '—';
+          document.getElementById('actions-count').textContent = '—';
+          document.getElementById('ruleset-version').textContent = '—';
+          status.textContent = `Не удалось загрузить показатели: ${error.message}`;
+        }
+      }
+
+      loadDashboardSummary();
+    </script>
   </main>
 </body>
 </html>

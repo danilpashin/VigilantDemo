@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"vigilant/internal/antifraud"
 	"vigilant/internal/models"
 )
 
@@ -12,6 +13,7 @@ type UserService interface {
 	ListUsers(ctx context.Context) ([]models.User, error)
 	GetUser(ctx context.Context, id int) (*models.User, error)
 	UpdateUser(ctx context.Context, id int, user *models.User, password string) error
+	UpdateOwnProfile(ctx context.Context, id int, profile *models.User, currentPassword, newPassword string) error
 	DeleteUser(ctx context.Context, id int) error
 }
 
@@ -23,10 +25,16 @@ type AuditLogService interface {
 type RulesetService interface {
 	CreateRuleset(ctx context.Context, ruleset *models.Ruleset) error
 	ListRulesets(ctx context.Context) ([]models.Ruleset, error)
+	GetActiveRuleset(ctx context.Context) (*models.Ruleset, error)
+	Evaluate(ctx context.Context, transaction antifraud.Transaction, data antifraud.Context) (int, antifraud.Decision, error)
 }
 
 type RoleService interface {
 	ListRoles(ctx context.Context) ([]models.Role, error)
+}
+
+type DashboardService interface {
+	GetSummary(ctx context.Context) (*models.DashboardSummary, error)
 }
 
 type CustomerService interface {

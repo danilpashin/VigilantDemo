@@ -22,9 +22,9 @@
   </header>
   <main>
     <h2>Набор правил</h2>
-    <p>Набор представляет собой единую конфигурацию JSON со всеми правилами. В каждый момент применяется один активный набор; создание новой версии заменит текущую после активации.</p>
-    <h3>Последний набор правил</h3>
-    <p id="latest-ruleset-status" role="status" aria-live="polite">Загрузка последнего набора правил...</p>
+    <p>Набор хранит фиксированные параметры антифрод-ядра. Новая версия автоматически становится активной. Значения существующих параметров можно изменить.</p>
+    <h3>Активный набор правил</h3>
+    <p id="latest-ruleset-status" role="status" aria-live="polite">Загрузка активного набора правил...</p>
     <ul>
       <li>Версия: <span id="latest-ruleset-version">—</span></li>
       <li>Состояние: <span id="latest-ruleset-state">—</span></li>
@@ -33,30 +33,13 @@
     </ul>
     <h3>Создать новую версию набора</h3>
     <form id="ruleset-form">
-      <p><label for="version">Версия</label><br><input id="version" name="version" type="number" min="1" step="1" value="4" required></p>
-      <p><label for="content-checksum">Контрольная сумма</label><br><input id="content-checksum" name="content_checksum" type="text" value="test-checksum" required></p>
+      <p><label for="version">Версия</label><br><input id="version" name="version" type="number" min="1" step="1" value="2" readonly required></p>
+      <p><label for="content-checksum">Контрольная сумма SHA-256</label><br><input id="content-checksum" name="content_checksum" type="text" readonly required></p>
       <p><label for="config">Полный файл конфигурации (JSON)</label><br>
-        <textarea id="config" name="config_snapshot" rows="16" cols="80" required>{
-  "rules": [
-    {
-      "code": "HIGH_AMOUNT",
-      "enabled": true,
-      "conditions": { "amount_minor_greater_than": 100000 },
-      "score": 400,
-      "verdict": "REVIEW"
-    },
-    {
-      "code": "BLOCKED_COUNTRY",
-      "enabled": true,
-      "conditions": { "country_in": ["XX"] },
-      "score": 900,
-      "verdict": "BLOCK"
-    }
-  ]
-}</textarea>
+        <textarea id="config" name="config_snapshot" rows="16" cols="80" required placeholder="Загрузка текущей конфигурации из БД…"></textarea>
       </p>
-      <p>Форма создаёт набор правил через API. Активация набора этим запросом не выполняется.</p>
-      <button id="submit-button" type="submit">Создать набор правил</button>
+      <p>Сохранённый набор автоматически активируется, и ядро использует его при следующей оценке.</p>
+      <button id="submit-button" type="submit" disabled>Создать набор правил</button>
       <output id="result" aria-live="polite"></output>
     </form>
     <script>
@@ -64,6 +47,7 @@
       const result = document.getElementById('result');
       const submitButton = document.getElementById('submit-button');
       const latestRulesetStatus = document.getElementById('latest-ruleset-status');
+      let hasCurrentConfig = false;
 
       function authHeaders(headers = {}) {
         const token = localStorage.getItem('vigilant_token');
@@ -78,6 +62,12 @@
           dateStyle: 'medium',
           timeStyle: 'short'
         }).format(date);
+      }
+
+      async function checksum(config) {
+        const bytes = new TextEncoder().encode(JSON.stringify(config));
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        return `sha256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
       }
 
       async function loadLatestRuleset() {
@@ -98,24 +88,34 @@
             document.getElementById('latest-ruleset-state').textContent = '—';
             document.getElementById('latest-ruleset-created').textContent = '—';
             document.getElementById('latest-ruleset-activated').textContent = '—';
-            latestRulesetStatus.textContent = 'Наборы правил ещё не созданы.';
+            latestRulesetStatus.textContent = 'В БД нет набора правил. Примените миграции, включая 000005_seed_antifraud_ruleset.';
+            submitButton.disabled = true;
             return;
           }
 
           const latest = rulesets.reduce((highest, current) =>
             Number(current.version) > Number(highest.version) ? current : highest
           );
-          const state = latest.deactivated_at
+          const current = rulesets.find(item => item.activated_at && !item.deactivated_at) || latest;
+          const state = current.deactivated_at
             ? 'Деактивирован'
-            : latest.activated_at ? 'Активен' : 'Не активирован';
+            : current.activated_at ? 'Активен' : 'Не активирован';
 
-          document.getElementById('latest-ruleset-version').textContent = latest.version;
+          document.getElementById('latest-ruleset-version').textContent = current.version;
           document.getElementById('latest-ruleset-state').textContent = state;
-          document.getElementById('latest-ruleset-created').textContent = formatDate(latest.created_at);
-          document.getElementById('latest-ruleset-activated').textContent = formatDate(latest.activated_at);
-          latestRulesetStatus.textContent = 'Последний набор правил загружен.';
+          document.getElementById('latest-ruleset-created').textContent = formatDate(current.created_at);
+          document.getElementById('latest-ruleset-activated').textContent = formatDate(current.activated_at);
+          document.getElementById('version').value = Number(current.version) + 1;
+          const config = current.config_snapshot;
+          document.getElementById('config').value = JSON.stringify(config, null, 2);
+          document.getElementById('content-checksum').value = await checksum(config);
+          hasCurrentConfig = true;
+          submitButton.disabled = false;
+          latestRulesetStatus.textContent = `Текущая активная конфигурация версии ${current.version} загружена из БД.`;
         } catch (error) {
-          latestRulesetStatus.textContent = `Не удалось загрузить последний набор правил: ${error.message}`;
+          hasCurrentConfig = false;
+          submitButton.disabled = true;
+          latestRulesetStatus.textContent = `Не удалось загрузить активный набор правил: ${error.message}`;
         }
       }
 
@@ -130,9 +130,11 @@
             throw new Error('Корнем конфигурации должен быть JSON-объект.');
           }
 
+          const configChecksum = await checksum(config);
+          document.getElementById('content-checksum').value = configChecksum;
           const payload = {
             version: Number(document.getElementById('version').value),
-            content_checksum: document.getElementById('content-checksum').value.trim(),
+            content_checksum: configChecksum,
             config_snapshot: config
           };
 
@@ -162,7 +164,7 @@
             ? 'Ошибка: проверьте синтаксис JSON.'
             : `Не удалось создать набор правил: ${error.message}`;
         } finally {
-          submitButton.disabled = false;
+          submitButton.disabled = !hasCurrentConfig;
         }
       });
 

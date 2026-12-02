@@ -14,6 +14,13 @@ type UserDTO struct {
 	RoleID   int    `json:"role_id" binding:"required,gt=0"`
 }
 
+type ProfileUpdateDTO struct {
+	Name            string `json:"name" binding:"required,min=2,max=120"`
+	Login           string `json:"login" binding:"required,min=3,max=100"`
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password" binding:"omitempty,min=8,max=72"`
+}
+
 type AuditLogDTO struct {
 	UserID     *int           `json:"user_id"`
 	Action     string         `json:"action" binding:"required"`

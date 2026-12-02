@@ -31,21 +31,21 @@ const (
 )
 
 type Transaction struct {
-	ID          string
-	CustomerID  string
-	CardID      string
-	OccurredAt  time.Time
-	AmountMinor int64
-	Currency    string
+	ID          string    `json:"id,omitempty"`
+	CustomerID  string    `json:"customer_id"`
+	CardID      string    `json:"card_id"`
+	OccurredAt  time.Time `json:"occurred_at"`
+	AmountMinor int64     `json:"amount_minor"`
+	Currency    string    `json:"currency"`
 }
 
 type Context struct {
-	CardStatus           string
-	CustomerStatus       string
-	MerchantRiskStatus   string
-	CustomerHomeCountry  string
-	TransactionCountry   string
-	PreviousTransactions []Transaction
+	CardStatus           string        `json:"card_status,omitempty"`
+	CustomerStatus       string        `json:"customer_status,omitempty"`
+	MerchantRiskStatus   string        `json:"merchant_risk_status,omitempty"`
+	CustomerHomeCountry  string        `json:"customer_home_country,omitempty"`
+	TransactionCountry   string        `json:"transaction_country,omitempty"`
+	PreviousTransactions []Transaction `json:"previous_transactions,omitempty"`
 }
 
 type Config struct {

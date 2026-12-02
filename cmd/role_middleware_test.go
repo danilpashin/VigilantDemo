@@ -19,6 +19,14 @@ func TestRoleCanAccess(t *testing.T) {
 		{"ruleset specialist cannot read users", roleRulesetSpecialist, "GET", "/users", false},
 		{"auditor can read audit logs", roleAuditor, "GET", "/audit-logs", true},
 		{"auditor cannot write rulesets", roleAuditor, "POST", "/rulesets", false},
+		{"fraud specialist can read report attempts", roleFraudSpecialist, "GET", "/authorization-attempts", true},
+		{"administrator can read report customers", roleSystemAdministrator, "GET", "/customers", true},
+		{"auditor can read report attempts", roleAuditor, "GET", "/authorization-attempts", true},
+		{"ruleset specialist cannot read report attempts", roleRulesetSpecialist, "GET", "/authorization-attempts", false},
+		{"payment system can evaluate using active ruleset", roleExternalPaymentSystem, "POST", "/antifraud/evaluate", true},
+		{"all authenticated roles can load dashboard summary", roleExternalPaymentSystem, "GET", "/dashboard/summary", true},
+		{"profile can be read independently of application role", roleRulesetSpecialist, "GET", "/profile", true},
+		{"profile can be updated independently of application role", roleAuditor, "PUT", "/profile", true},
 	}
 
 	for _, test := range tests {

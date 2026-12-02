@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
@@ -14,7 +16,11 @@ import (
 
 const userPasswordHashCost = 12
 
-var ErrInvalidCredentials = errors.New("invalid login or password")
+var (
+	ErrInvalidCredentials     = errors.New("invalid login or password")
+	ErrInvalidCurrentPassword = errors.New("current password is incorrect")
+	ErrLoginAlreadyExists     = errors.New("login already exists")
+)
 
 type userService struct {
 	repository repository.UserRepository
@@ -62,6 +68,41 @@ func (s *userService) UpdateUser(ctx context.Context, id int, user *models.User,
 	}
 	user.PasswordHash = string(passwordHash)
 	return s.repository.UpdateUser(ctx, id, user)
+}
+
+func (s *userService) UpdateOwnProfile(ctx context.Context, id int, profile *models.User, currentPassword, newPassword string) error {
+	current, err := s.repository.GetUser(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	var passwordHash *string
+	if newPassword != "" {
+		if len(newPassword) > 72 || currentPassword == "" ||
+			bcrypt.CompareHashAndPassword([]byte(current.PasswordHash), []byte(currentPassword)) != nil {
+			return ErrInvalidCurrentPassword
+		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), userPasswordHashCost)
+		if err != nil {
+			return err
+		}
+		hashedPassword := string(hash)
+		passwordHash = &hashedPassword
+	}
+
+	profile.Name = strings.TrimSpace(profile.Name)
+	profile.Login = strings.TrimSpace(profile.Login)
+	if profile.Name == "" || profile.Login == "" {
+		return errors.New("name and login are required")
+	}
+	if err := s.repository.UpdateOwnProfile(ctx, id, profile, passwordHash); err != nil {
+		var pgError *pgconn.PgError
+		if errors.As(err, &pgError) && pgError.Code == "23505" {
+			return ErrLoginAlreadyExists
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *userService) DeleteUser(ctx context.Context, id int) error {

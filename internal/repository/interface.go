@@ -13,6 +13,7 @@ type UserRepository interface {
 	GetUserRoleName(ctx context.Context, id int) (string, error)
 	GetUserByLogin(ctx context.Context, login string) (*models.User, error)
 	UpdateUser(ctx context.Context, id int, user *models.User) error
+	UpdateOwnProfile(ctx context.Context, id int, profile *models.User, passwordHash *string) error
 	DeleteUser(ctx context.Context, id int) error
 }
 
@@ -24,10 +25,15 @@ type AuditLogRepository interface {
 type RulesetRepository interface {
 	CreateRuleset(ctx context.Context, ruleset *models.Ruleset) error
 	ListRulesets(ctx context.Context) ([]models.Ruleset, error)
+	GetActiveRuleset(ctx context.Context) (*models.Ruleset, error)
 }
 
 type RoleRepository interface {
 	ListRoles(ctx context.Context) ([]models.Role, error)
+}
+
+type DashboardRepository interface {
+	GetDashboardSummary(ctx context.Context) (*models.DashboardSummary, error)
 }
 
 type CustomerRepository interface {
