@@ -30,9 +30,6 @@
       <label for="action">Тип действия</label>
       <select id="action" name="action">
         <option value="">Все действия</option>
-        <option>Вход в систему</option>
-        <option>Изменение клиента</option>
-        <option>Создание набора правил</option>
       </select>
       <button type="submit">Фильтровать</button>
     </form>
@@ -44,6 +41,16 @@
     <script>
       const auditLogsBody = document.getElementById("audit-logs-body");
       const auditLogsStatus = document.getElementById("audit-logs-status");
+      const filtersForm = document.querySelector("main form");
+      const fromInput = document.getElementById("from");
+      const toInput = document.getElementById("to");
+      const actionSelect = document.getElementById("action");
+      const query = new URLSearchParams(window.location.search);
+      let allAuditLogs = [];
+
+      fromInput.value = query.get("from") || "";
+      toInput.value = query.get("to") || "";
+      const selectedAction = query.get("action") || "";
 
       function authHeaders() {
         const token = localStorage.getItem("vigilant_token");
@@ -66,6 +73,44 @@
         row.appendChild(cell);
       }
 
+      function localDateKey(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+
+        const pad = (part) => String(part).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      }
+
+      function renderAuditLogs() {
+        const from = fromInput.value;
+        const to = toInput.value;
+        const action = actionSelect.value;
+        const filteredLogs = allAuditLogs.filter((auditLog) => {
+          const date = localDateKey(auditLog.created_at);
+          return (!from || (date && date >= from))
+            && (!to || (date && date <= to))
+            && (!action || auditLog.action === action);
+        });
+
+        auditLogsBody.replaceChildren();
+        for (const auditLog of filteredLogs) {
+          const row = document.createElement("tr");
+          addCell(row, formatDateTime(auditLog.created_at));
+          addCell(row, auditLog.user_id == null ? "—" : String(auditLog.user_id));
+          addCell(row, auditLog.action ?? "—");
+          addCell(row, auditLog.entity_type ?? "—");
+          addCell(row, auditLog.entity_id ?? "—");
+          addCell(row, JSON.stringify(auditLog.details ?? {}));
+          auditLogsBody.appendChild(row);
+        }
+
+        auditLogsStatus.textContent = filteredLogs.length
+          ? `Показано записей: ${filteredLogs.length} из ${allAuditLogs.length}.`
+          : allAuditLogs.length
+            ? "По заданным фильтрам записей нет."
+            : "Записей в журнале пока нет.";
+      }
+
       async function loadAuditLogs() {
         try {
           const response = await fetch("http://localhost:8080/audit-logs", {
@@ -80,25 +125,35 @@
             throw new Error("Сервер вернул некорректный список журналов");
           }
 
-          auditLogsBody.replaceChildren();
-          for (const auditLog of auditLogs) {
-            const row = document.createElement("tr");
-            addCell(row, formatDateTime(auditLog.created_at));
-            addCell(row, auditLog.user_id == null ? "—" : String(auditLog.user_id));
-            addCell(row, auditLog.action ?? "—");
-            addCell(row, auditLog.entity_type ?? "—");
-            addCell(row, auditLog.entity_id ?? "—");
-            addCell(row, JSON.stringify(auditLog.details ?? {}));
-            auditLogsBody.appendChild(row);
+          allAuditLogs = auditLogs;
+          const actions = [...new Set(auditLogs
+            .map((auditLog) => auditLog.action)
+            .filter((action) => typeof action === "string" && action.length > 0))].sort();
+          for (const action of actions) {
+            const option = document.createElement("option");
+            option.value = action;
+            option.textContent = action;
+            actionSelect.appendChild(option);
           }
-
-          auditLogsStatus.textContent = auditLogs.length
-            ? `Загружено записей: ${auditLogs.length}`
-            : "Записей в журнале пока нет.";
+          if (selectedAction && !actions.includes(selectedAction)) {
+            const option = document.createElement("option");
+            option.value = selectedAction;
+            option.textContent = selectedAction;
+            actionSelect.appendChild(option);
+          }
+          actionSelect.value = selectedAction;
+          renderAuditLogs();
         } catch (error) {
           auditLogsStatus.textContent = `Не удалось загрузить журнал действий: ${error.message}`;
         }
       }
+
+      filtersForm.addEventListener("submit", (event) => {
+        if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
+          event.preventDefault();
+          auditLogsStatus.textContent = "Дата «С» не может быть позже даты «По».";
+        }
+      });
 
       loadAuditLogs();
     </script>
